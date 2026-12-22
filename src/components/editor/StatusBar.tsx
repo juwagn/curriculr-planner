@@ -162,7 +162,7 @@ export function StatusBar() {
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => startIservLogin(config.baseUrl)}
+                onClick={() => void startIservLogin(config.baseUrl)}
                 className="h-11 px-3 text-[13px] lg:h-9"
               >
                 Mit IServ anmelden

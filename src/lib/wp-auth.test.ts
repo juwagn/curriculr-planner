@@ -25,7 +25,7 @@ describe('exchangeToken', () => {
   it('returns token + decoded claims on 200', async () => {
     const jwt = makeJwt(fakeClaims);
     const f = (async () => fakeRes(200, { token: jwt })) as unknown as typeof fetch;
-    const result = await exchangeToken('https://wp.test/', 'CODE', f);
+    const result = await exchangeToken('https://wp.test/', 'CODE', 'VERIFIER', f);
     expect(result).not.toBeNull();
     expect(result!.token).toBe(jwt);
     expect(result!.claims.sub).toBe('u1');
@@ -38,10 +38,10 @@ describe('exchangeToken', () => {
     const f = (async (url: string, init?: RequestInit) => {
       expect(url).toBe('https://wp.test/wp-json/curriculr/v1/auth/token');
       expect(init?.method).toBe('POST');
-      expect(JSON.parse(init!.body as string)).toEqual({ exchange: 'CODE123' });
+      expect(JSON.parse(init!.body as string)).toEqual({ exchange: 'CODE123', verifier: 'VERIFIER' });
       return fakeRes(200, { token: jwt });
     }) as unknown as typeof fetch;
-    await exchangeToken('https://wp.test', 'CODE123', f);
+    await exchangeToken('https://wp.test', 'CODE123', 'VERIFIER', f);
   });
 
   it('strips trailing slashes from baseUrl', async () => {
@@ -50,27 +50,27 @@ describe('exchangeToken', () => {
       expect(url).toBe('https://wp.test/wp-json/curriculr/v1/auth/token');
       return fakeRes(200, { token: jwt });
     }) as unknown as typeof fetch;
-    await exchangeToken('https://wp.test///', 'CODE', f);
+    await exchangeToken('https://wp.test///', 'CODE', 'VERIFIER', f);
   });
 
   it('returns null on 401 (stale exchange code)', async () => {
     const f = (async () => fakeRes(401, {})) as unknown as typeof fetch;
-    expect(await exchangeToken('https://wp.test', 'STALE', f)).toBeNull();
+    expect(await exchangeToken('https://wp.test', 'STALE', 'VERIFIER', f)).toBeNull();
   });
 
   it('returns null on network error', async () => {
     const f = (async () => { throw new Error('net'); }) as unknown as typeof fetch;
-    expect(await exchangeToken('https://wp.test', 'CODE', f)).toBeNull();
+    expect(await exchangeToken('https://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();
   });
 
   it('returns null when token field missing in response', async () => {
     const f = (async () => fakeRes(200, { other: 'data' })) as unknown as typeof fetch;
-    expect(await exchangeToken('https://wp.test', 'CODE', f)).toBeNull();
+    expect(await exchangeToken('https://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();
   });
 
   it('returns null when JWT payload is malformed', async () => {
     const f = (async () => fakeRes(200, { token: 'not.a.jwt' })) as unknown as typeof fetch;
-    expect(await exchangeToken('https://wp.test', 'CODE', f)).toBeNull();
+    expect(await exchangeToken('https://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();
   });
 
   it('returns null when JWT payload is valid JSON but missing required claims', async () => {
@@ -78,6 +78,6 @@ describe('exchangeToken', () => {
       .replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
     const badJwt = `eyJhbGciOiJIUzI1NiJ9.${partialPayload}.fakesig`;
     const f = (async () => fakeRes(200, { token: badJwt })) as unknown as typeof fetch;
-    expect(await exchangeToken('https://wp.test', 'CODE', f)).toBeNull();
+    expect(await exchangeToken('https://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();
   });
 });

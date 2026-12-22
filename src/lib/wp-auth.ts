@@ -40,6 +40,7 @@ function decodeJwtClaims(jwt: string): AppTokenClaims | null {
 export async function exchangeToken(
   baseUrl: string,
   exchangeCode: string,
+  verifier: string,
   fetchImpl: FetchLike = fetch,
 ): Promise<{ token: string; claims: AppTokenClaims } | null> {
   const base = baseUrl.replace(/\/+$/, '');
@@ -47,7 +48,7 @@ export async function exchangeToken(
     const res = await fetchImpl(`${base}/wp-json/curriculr/v1/auth/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ exchange: exchangeCode }),
+      body: JSON.stringify({ exchange: exchangeCode, verifier }),
     });
     if (!res.ok) return null;
     const data = await res.json() as Record<string, unknown>;

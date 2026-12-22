@@ -37,6 +37,9 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 - **„Server-Stand laden“:** Der geladene Stand wird jetzt lokal gespeichert, und das nächste Senden führt nicht erneut zur Meldung „WordPress hat eine neuere Version“.
 - **ICS-Import:** Ungültige Termine (z. B. Ende vor Beginn) werden beim Import übersprungen und in der Rückmeldung mit Anzahl und Titel genannt. Ein einzelner fehlerhafter Termin verhindert nicht mehr das Speichern des Plans.
 
+### Sicherheit
+- Die Anmeldung mit IServ wird in dem Browser-Tab abgeschlossen, in dem sie begonnen wurde. Sonst erscheint die Meldung „Diese Anmeldung wurde nicht in diesem Tab begonnen. Bitte melden Sie sich erneut an.“
+
 ---
 
 ## [1.17.0] – 2026-09-18

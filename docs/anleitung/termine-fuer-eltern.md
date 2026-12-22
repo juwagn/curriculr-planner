@@ -32,4 +32,5 @@ Sie brauchen:
 - **Der Termin fehlt auf der Website.** Prüfen Sie, ob Sie nach dem Speichern auch veröffentlicht haben.
 - **Der Termin fehlt trotz Veröffentlichung.** Prüfen Sie, ob der Termin die Gruppe **Eltern** trägt, und leeren Sie den Seiten-Cache der Website.
 - **Die Schaltfläche heißt „Mit IServ anmelden“.** Melden Sie sich zuerst an. Danach erscheint **Veröffentlichen**.
+- **Es erscheint „Diese Anmeldung wurde nicht in diesem Tab begonnen“.** Wählen Sie **Mit IServ anmelden** erneut. Bleiben Sie bis zum Ende der Anmeldung im selben Browser-Tab.
 - **Sie brauchen eine eigene Gruppe.** Tippen Sie bei **Gruppen** in das Feld **Eigene Gruppe (Enter)**.

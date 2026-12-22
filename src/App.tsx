@@ -8,12 +8,22 @@ import { storage } from '@/lib/storage';
 import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
 import { exchangeToken } from '@/lib/wp-auth';
+import { takeVerifier } from '@/lib/login-binding';
 import { useAuthStore, loadSession } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { loadWpConfig } from '@/lib/wp-sync-config';
 import { createDemoDoc } from '@/lib/demo';
 import { toast } from 'sonner';
 import type { PlannerDocument, UUID } from '@/types';
+
+/** decodeURIComponent throws on malformed input, which would leave the app on "Lädt…". */
+function decodeHashValue(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
 
 type Route = 'loading' | 'welcome' | 'wizard' | 'editor';
 
@@ -33,14 +43,17 @@ export default function App() {
       const hash = window.location.hash;
       if (hash.startsWith('#auth_error=')) {
         history.replaceState({}, '', location.pathname + location.search);
-        toast.error('Anmeldung abgelehnt — ' + decodeURIComponent(hash.slice(12)));
+        takeVerifier();
+        toast.error('Anmeldung abgelehnt — ' + decodeHashValue(hash.slice(12)));
       } else if (hash.startsWith('#auth=')) {
-        const exchangeCode = decodeURIComponent(hash.slice(6));
         // Strip from URL immediately to prevent reuse on reload
         history.replaceState({}, '', location.pathname + location.search);
+        const verifier = takeVerifier();
         const cfg = loadWpConfig();
-        if (cfg.baseUrl) {
-          const result = await exchangeToken(cfg.baseUrl, exchangeCode);
+        if (!verifier) {
+          toast.error('Diese Anmeldung wurde nicht in diesem Tab begonnen. Bitte melden Sie sich erneut an.');
+        } else if (cfg.baseUrl) {
+          const result = await exchangeToken(cfg.baseUrl, decodeHashValue(hash.slice(6)), verifier);
           if (result) {
             useAuthStore.getState().setToken(result.token, result.claims);
           } else {

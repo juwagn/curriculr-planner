@@ -107,7 +107,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartTour, onE
 
   const handleLogin = () => {
     if (!config.enabled) setConfig({ ...config, enabled: true });
-    if (config.baseUrl) startIservLogin(config.baseUrl);
+    if (config.baseUrl) void startIservLogin(config.baseUrl);
   };
   const handleLogout = () => {
     const t = token;

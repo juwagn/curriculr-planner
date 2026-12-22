@@ -52,7 +52,7 @@ export function PublishTab() {
 
   function handleLogin() {
     if (!config.enabled || !config.baseUrl) return;
-    startIservLogin(config.baseUrl);
+    void startIservLogin(config.baseUrl);
   }
 
   function handleLogout() {

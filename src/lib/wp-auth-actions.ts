@@ -1,3 +1,6 @@
+import { toast } from 'sonner';
+import { createLoginChallenge } from './login-binding';
+
 type FetchLike = typeof fetch;
 
 function apiBase(baseUrl: string): string {
@@ -5,13 +8,26 @@ function apiBase(baseUrl: string): string {
 }
 
 /** URL that starts the IServ SSO redirect dance. */
-export function iservLoginUrl(baseUrl: string): string {
-  return `${apiBase(baseUrl)}/auth/login`;
+export function iservLoginUrl(baseUrl: string, challenge: string): string {
+  return `${apiBase(baseUrl)}/auth/login?challenge=${encodeURIComponent(challenge)}`;
 }
 
-/** Navigates the browser to IServ login. Side-effecting wrapper around iservLoginUrl. */
-export function startIservLogin(baseUrl: string): void {
-  window.location.href = iservLoginUrl(baseUrl);
+/**
+ * Binds the login to this tab, then navigates to IServ. Without a binding the
+ * login does not start; the message lives here so that every caller shows it.
+ */
+export async function startIservLogin(
+  baseUrl: string,
+  location: Pick<Location, 'assign'> = window.location,
+): Promise<void> {
+  const challenge = await createLoginChallenge();
+  if (!challenge) {
+    toast.error(
+      'Anmeldung nicht möglich. Bitte öffnen Sie die Seite über https und erlauben Sie im Browser das Speichern von Websitedaten.',
+    );
+    return;
+  }
+  location.assign(iservLoginUrl(baseUrl, challenge));
 }
 
 /** Best-effort server-side logout. Never throws. */

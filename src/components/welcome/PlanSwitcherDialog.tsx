@@ -181,7 +181,7 @@ export function PlanSwitcherDialog({ open, onClose, onCreateNew }: Props) {
                 <p className="text-[13px] text-[var(--color-ink-500)]">
                   Für die gemeinsamen Pläne mit IServ anmelden.
                 </p>
-                <Button size="sm" variant="outline" onClick={() => startIservLogin(config.baseUrl)} disabled={!config.baseUrl}>
+                <Button size="sm" variant="outline" onClick={() => void startIservLogin(config.baseUrl)} disabled={!config.baseUrl}>
                   Mit IServ anmelden
                 </Button>
               </div>

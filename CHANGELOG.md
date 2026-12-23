@@ -39,6 +39,8 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ### Sicherheit
 - Die Anmeldung mit IServ wird in dem Browser-Tab abgeschlossen, in dem sie begonnen wurde. Sonst erscheint die Meldung „Diese Anmeldung wurde nicht in diesem Tab begonnen. Bitte melden Sie sich erneut an.“
+- Der Excel-Export nutzt eine kleinere, gepflegte Bibliothek. Inhalt und Aufbau der Datei sind unverändert.
+- Bibliotheken mit bekannten Schwachstellen sind aktualisiert oder ersetzt.
 
 ---
 

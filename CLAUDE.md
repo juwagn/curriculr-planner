@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 Standalone web tool for school principals to author an annual school schedule.
-Sibling to `../Wordpress Plugin Terminplaner/`, which **displays** the schedule
+Sibling to the WordPress plugin Terminplaner, which **displays** the schedule
 this tool **creates** (exported as ICS / JSON / Excel).
 
 ## Commands
@@ -24,8 +24,8 @@ npx vitest run src/lib/schoolweeks.test.ts   # single test file
 npx vitest run -t "computeSchoolweeks"       # single test by name
 ```
 
-**Package manager: npm only.** pnpm fails on Y:\ network share (symlink layout
-incompatible with Windows network drive). Do not switch.
+**Package manager: npm only.** Do not switch: CI runs `npm ci` against
+`package-lock.json`, and pnpm's symlink layout fails on Windows network drives.
 
 ## Architecture
 
@@ -68,8 +68,8 @@ Pure, framework-agnostic, TDD'd:
 - `ics-export.ts`, `excel-export.ts` — output formats. Excel matches the legacy
   Konverter schema (sibling WordPress plugin consumes it).
 - `colors.ts` — category color helpers.
-- `excel-import.ts` — `parseKonverterXlsx` reads a Konverter `.xlsx` back into
-  `ParsedEvent[]` (+ optional holidays), reusing the ICS `mapToEvents` chain.
+- `ics-import.ts` — `parseIcs` reads an `.ics` file into `ParsedEvent[]`;
+  `mapToEvents` turns those into plan events. There is no Excel import.
 - `holidays-api.ts` — `fetchHolidays(stateCode, from, to)` pulls Ferien
   (`/SchoolHolidays`) + gesetzliche Feiertage (`/PublicHolidays`) from
   OpenHolidays, maps to `Holiday[]` with `type`/`source`. `mergeFetchedHolidays`
@@ -88,19 +88,17 @@ same `planner` mutators. Drag-end is shared via `useEditorDragEnd.ts`
 (`handleEditorDragEnd`) across `WeekTable` + `YearGrid` — handles event move,
 resize-end, and template drop.
 
-**v1.2.1 note:** the `QuarterCalendar` (FullCalendar) view was removed; its
-deps (`@fullcalendar/*`) are uninstalled. `WeekTable` is the quarter-level
-surface, `YearGrid` the year overview. A stale persisted `viewMode: 'calendar'`
-is coerced to `'table'` on load (`stores/ui.ts`).
+`WeekTable` is the quarter-level surface, `YearGrid` the year overview. Any
+persisted `viewMode` other than `'year'` loads as `'table'` (`stores/ui.ts`).
 
-**v1.2 (Komfort):** Termin-Vorlagen (`TemplatesSidebar` drag/click-to-place +
-`TemplatesTab` management in Settings), Excel-Import, `YearGrid` year view, and
-Undo/Redo (`useUndoRedo` hook + toolbar; Ctrl+Z / Ctrl+Shift+Z).
+Also in the editor: Termin-Vorlagen (`TemplatesSidebar` drag/click-to-place +
+`TemplatesTab` management in Settings) and Undo/Redo (`useUndoRedo` hook +
+toolbar; Ctrl+Z / Ctrl+Shift+Z).
 
 ### Auth + Sync (M1–M6)
 - `stores/auth.ts` — Zustand store for IServ SSO session. Holds app-token in RAM + sessionStorage (Tab-gebunden, bei Tab-Schluss gelöscht; nie localStorage). `AppTokenClaims` type in `src/lib/wp-auth.ts`.
 - `stores/wpSync.ts` — push/pull/stage state. `pull()` returns `'error'` on non-404 failures (401/403). Conflict on push surfaces `ConflictInfo` (who saved, when).
-- `src/lib/wp-auth.ts` — `exchangeCodeForToken()` (code→app-token via WP `/auth/token`) + `isAppTokenClaims` type guard.
+- `src/lib/wp-auth.ts` — `exchangeToken()` (code→app-token via WP `/auth/token`) + `isAppTokenClaims` type guard.
 - `src/lib/login-binding.ts` — PKCE verifier (sessionStorage only) that ties a login to the tab that started it. `startIservLogin` sends the `challenge`; `App.tsx` calls `takeVerifier()` on return. Never start or finish a login without it.
 - `src/lib/wp-sync.ts` — all WP REST calls send `Authorization: Bearer <app-token>`. `fetchLatestRevision()` polls for presence (60s interval via `usePresence` hook).
 - `vite.config.ts` — CSP meta tag injected at build time. Update if new external origins are added.
@@ -108,16 +106,21 @@ Undo/Redo (`useUndoRedo` hook + toolbar; Ctrl+Z / Ctrl+Shift+Z).
 
 ### Path alias
 `@/*` → `src/*` (configured in `vite.config.ts`, `vitest.config.ts`,
-`tsconfig.app.json`). Always use `@/...` imports, not deep relative paths.
+`tsconfig.json`). Always use `@/...` imports, not deep relative paths.
 
 ## Brand + Design
 
 - Primary marine `#00345C`, accent gelb `#FFC857`, font Inter.
-- Tokens live in `src/styles/globals.css` under `@theme { --color-* }` (Tailwind
-  v4 inline theme). **Never hardcode brand hex in components** — use
+- Family tokens (`--cl-*`) live in `src/styles/curriculr-tokens.css`, a verbatim
+  copy from the design package. `src/styles/globals.css` aliases them as
+  `--color-*` under `@theme` and defines the product colors (`--cl-product-*`).
+  There is no `design/` folder here: fonts are in `src/fonts/`, logos in
+  `public/`. **Never hardcode brand hex in components** — use
   `var(--color-marine-800)`, `text-[var(--color-ink-500)]`, etc.
-- Authoritative design refs: [DESIGN.md](DESIGN.md), [DESIGN.json](DESIGN.json),
-  [PRODUCT.md](PRODUCT.md).
+- Design refs: [DESIGN.md](DESIGN.md), [DESIGN.json](DESIGN.json),
+  [PRODUCT.md](PRODUCT.md). Where they differ from
+  `.claude/rules/curriculr/10-design.md` (marine header, uppercase labels, 📝,
+  11 px text), follow the rule file, as the code does.
 - Design-Spec: [docs/superpowers/specs/2026-05-26-curriculr-planner-design.md](docs/superpowers/specs/2026-05-26-curriculr-planner-design.md)
 - v1.0 Plan: [docs/superpowers/plans/2026-05-26-curriculr-planner-v1.0.md](docs/superpowers/plans/2026-05-26-curriculr-planner-v1.0.md)
 
@@ -129,12 +132,13 @@ Vite `base` flips on build: `/curriculr-planner/` for prod (GitHub Pages),
 ## Conventions
 
 - TypeScript strict. No `any` shortcuts.
-- TDD for `src/lib/*` (every lib file has a co-located `.test.ts`). UI tests
+- TDD for `src/lib/*`: give each lib file a co-located `.test.ts`. UI tests
   co-located too (`Welcome.test.tsx`, `Step1Schoolyear.test.tsx`, ...).
 - shadcn/ui primitives in `src/components/ui/` — keep them dumb, no business
   logic; domain components live in `editor/`, `wizard/`, `welcome/`, etc.
 - Mutating the doc → go through `usePlannerStore` actions so debounced save
   fires. Do not call `storage.saveDoc` directly from components.
-- Validation: react-hook-form + Zod resolvers; schema is the source of truth.
+- Validation: the Zod schemas in `src/lib/schemas.ts` are the source of truth.
+  Forms use plain React state.
 - Language: UI copy is German (Schulleitung audience); identifiers/comments
   English.

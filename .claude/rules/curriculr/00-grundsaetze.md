@@ -22,7 +22,7 @@ nicht im Produkt-Repo. Projektspezifisches steht in `CLAUDE.md` und `PRODUCT.md`
 - Schulsprache: Schulwoche, Quartal, Halbjahr, Kollegium, Schulleitung, Klausur.
 
 ## Arbeitsweise
-- Erst planen, dann bauen. Pläne in `docs/plans/JJJJ-MM-TT-<thema>.md`.
+- Pläne für größere Vorhaben in `docs/plans/JJJJ-MM-TT-<thema>.md` ablegen.
 - Melde eine Aufgabe erst als fertig, wenn Tests, Linter und Typprüfung grün sind und du bei Oberflächenänderungen das Ergebnis angesehen hast.
 - Ändere nur, was die Aufgabe verlangt. Keine Nebenbei-Umbauten.
 - Jede Aufgabe in einem eigenen Zweig (`feat/…`, `fix/…`, `docs/…`). Nach `main` nur über Pull Request.

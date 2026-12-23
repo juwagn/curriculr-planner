@@ -1,19 +1,15 @@
-import { utils, write } from 'xlsx';
 import type { PlannerDocument } from '@/types';
 import { computeSchoolweeks } from './schoolweeks';
 import { annotationsForWeek } from './annotations';
+import { writeXlsx } from './xlsx-writer';
 
 export function buildExcel(doc: PlannerDocument): ArrayBuffer {
-  const wb = utils.book_new();
-
   const ferienRows: (string | number)[][] = [
     ['Label', 'Start', 'Ende']
   ];
   for (const h of doc.schoolyear.holidays) {
     ferienRows.push([h.label, h.start, h.end]);
   }
-  const ferienSheet = utils.aoa_to_sheet(ferienRows);
-  utils.book_append_sheet(wb, ferienSheet, 'Ferien');
 
   const weeks = computeSchoolweeks(doc.schoolyear);
   const planRows: (string | number)[][] = [
@@ -47,8 +43,6 @@ export function buildExcel(doc: PlannerDocument): ArrayBuffer {
       ]);
     }
   }
-  const planSheet = utils.aoa_to_sheet(planRows);
-  utils.book_append_sheet(wb, planSheet, 'Terminplan');
 
-  return write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  return writeXlsx([{ name: 'Ferien', rows: ferienRows }, { name: 'Terminplan', rows: planRows }]);
 }

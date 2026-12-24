@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Button } from './button';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog';
@@ -58,6 +58,27 @@ describe('DialogContent layout', () => {
       </Dialog>
     );
     expect(screen.getByRole('dialog').querySelector('[data-slot=dialog-body]')).toBeNull();
+  });
+});
+
+describe('DialogContent focus visibility', () => {
+  it('scrolls the focused field into view (Radix focuses without scrolling)', () => {
+    const scroll = vi.fn();
+    const onFocus = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined} onFocus={onFocus}>
+          <DialogTitle>Titel</DialogTitle>
+          <input aria-label="Feld" ref={(el) => { if (el) el.scrollIntoView = scroll; }} />
+        </DialogContent>
+      </Dialog>
+    );
+    onFocus.mockClear();
+    scroll.mockClear();
+    act(() => { screen.getByRole('button', { name: 'Schließen' }).focus(); });
+    act(() => { screen.getByLabelText('Feld').focus({ preventScroll: true }); });
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(onFocus).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -49,6 +49,15 @@ describe('HolidayFetchControl', () => {
     expect(holidays.find((h: Holiday) => h.label === 'Herbstferien')).toBeTruthy();
   });
 
+  it('stellt bei 0 Treffern keine Ersetzen-Frage', async () => {
+    fetchMock.mockResolvedValue([]);
+    const onApply = setup();
+    await userEvent.click(screen.getByRole('button', { name: /abrufen/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/keine Ferien und Feiertage gefunden/);
+    expect(screen.queryByRole('button', { name: /übernehmen/i })).toBeNull();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   // NOTE: The fetch-failure path (fetchHolidays rejects → catch → error alert)
   // is verified at the unit level in holidays-api.test.ts ("throws on a non-ok
   // response"). It cannot be exercised through the rendered component here:

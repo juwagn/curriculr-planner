@@ -30,6 +30,7 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
   const [selected, setSelected] = useState(stateCode ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [nothingFound, setNothingFound] = useState(false);
   const [pending, setPending] = useState<Pending | null>(null);
 
   const canFetch = !!selected && !!from && !!to && !loading;
@@ -37,6 +38,7 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
   const handleFetch = async () => {
     setError(null);
     setPending(null);
+    setNothingFound(false);
     if (!from || !to) {
       setError('Bitte zuerst Erster Schultag und Letzter Schultag ausfüllen.');
       return;
@@ -44,6 +46,10 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
     setLoading(true);
     try {
       const fetched = await fetchHolidays(selected, from, to);
+      if (fetched.length === 0) {
+        setNothingFound(true);
+        return;
+      }
       const merged = mergeFetchedHolidays(holidays, fetched);
       setPending({
         merged,
@@ -54,11 +60,11 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
       console.error('Ferien/Feiertage-Abruf fehlgeschlagen:', err);
       const reason =
         err instanceof TypeError
-          ? 'Keine Verbindung zu openholidaysapi.org (evtl. Firewall/Proxy im Schulnetz).'
+          ? 'Keine Verbindung zu openholidaysapi.org, eventuell sperrt das Schulnetz die Adresse.'
           : err instanceof Error
             ? err.message
             : String(err);
-      setError(`Abruf fehlgeschlagen: ${reason} — bitte manuell eintragen.`);
+      setError(`Abruf fehlgeschlagen: ${reason} Bitte tragen Sie die Daten von Hand ein.`);
     } finally {
       setLoading(false);
     }
@@ -103,11 +109,17 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
         </div>
       )}
 
+      {nothingFound && (
+        <p role="status" className="text-[13px] text-[var(--color-ink-900)]">
+          Für diesen Zeitraum wurden keine Ferien und Feiertage gefunden. Ihre Einträge bleiben unverändert.
+        </p>
+      )}
+
       {pending && (
         <div className="flex flex-wrap items-center gap-3 text-[13px] text-[var(--color-ink-900)]">
           <span>
-            {pending.ferien} Ferien und {pending.feiertage} Feiertage gefunden — vorhandene
-            API-Einträge ersetzen?
+            {pending.ferien} Ferien und {pending.feiertage} Feiertage gefunden. Früher abgerufene
+            Einträge ersetzen? Eigene Einträge bleiben.
           </span>
           <Button size="sm" onClick={handleConfirm}>
             Übernehmen

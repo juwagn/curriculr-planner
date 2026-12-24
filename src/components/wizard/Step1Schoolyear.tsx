@@ -113,7 +113,7 @@ export function Step1Schoolyear({ initial, onCancel, onNext, onTouched }: Props)
 
       <div className="space-y-3">
         <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Eckdaten</h3>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-4 md:grid-cols-3">
           {DATE_FIELDS.map(([field, label]) => (
             <div key={field}>
               <Label htmlFor={inputId(field)} className="mb-1.5">{label}</Label>

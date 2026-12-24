@@ -106,8 +106,9 @@ function DialogContent({
         onFocus={(event) => {
           onFocus?.(event)
           // The focus trap wraps around with preventScroll, which can leave the field out of sight.
+          // The sticky footer is always visible; scrolling to it would only move the body.
           const { target, currentTarget } = event
-          if (target !== currentTarget && currentTarget.contains(target)) {
+          if (target !== currentTarget && currentTarget.contains(target) && !target.closest('[data-slot="dialog-footer"]')) {
             target.scrollIntoView?.({ block: "nearest", inline: "nearest" })
           }
         }}

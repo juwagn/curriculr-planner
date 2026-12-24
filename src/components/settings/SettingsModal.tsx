@@ -146,7 +146,7 @@ export function SettingsModal() {
           </nav>
 
           {/* ── Content area ── */}
-          <div className="relative flex-1 overflow-y-auto p-4 sm:p-6 sm:pt-12 min-w-0 bg-[var(--color-paper-card)]">
+          <div className="relative flex-1 overflow-y-auto p-4 sm:mt-11 sm:px-6 sm:pt-1 sm:pb-6 min-w-0 bg-[var(--color-paper-card)]">
             <UnsavedContext value={setUnsaved}>{CONTENT[tab]}</UnsavedContext>
           </div>
         </div>

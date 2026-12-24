@@ -1,39 +1,54 @@
 # Schulterminplan abonnieren (IServ, iPhone, Android)
 
-Der Terminplan wird als Kalender-Feed (ICS) bereitgestellt. Einmal abonniert,
-aktualisieren sich Termine automatisch. Den Feed-Link bekommt ihr von der
-Schulleitung (pro Gruppe gibt es einen eigenen Link, z. B. „Alle Termine",
-„Eltern", „Kollegium").
+Der Terminplan steht als Kalender-Link (ICS) bereit. Nach dem Abonnieren
+aktualisieren sich die Termine automatisch.
+
+**Sie brauchen:** den Kalender-Link. Sie erhalten ihn von der Schulleitung, zum
+Beispiel für „Alle Termine“ oder für eine einzelne Gruppe.
 
 ## IServ
 
-1. IServ öffnen → Modul **Kalender**.
-2. Zahnrad (Einstellungen) → **Kalender abonnieren**.
-3. Feed-Link einfügen, Namen vergeben (z. B. „Terminplan 2026/27") → Speichern.
+1. Öffnen Sie in IServ das Modul **Kalender**.
+2. Wählen Sie das Zahnrad (Einstellungen) und dann **Kalender abonnieren**.
+3. Fügen Sie den Kalender-Link ein.
+4. Vergeben Sie einen Namen, zum Beispiel „Terminplan 2026/27“.
+5. Wählen Sie **Speichern**.
 
-## iPhone / iPad
+## iPhone und iPad
 
-1. **Einstellungen** → **Kalender** → **Accounts** → **Account hinzufügen**.
-2. **Andere** → **Kalenderabo hinzufügen**.
-3. Feed-Link einfügen → **Weiter** → **Sichern**.
+1. Öffnen Sie **Einstellungen** → **Kalender** → **Accounts** → **Account hinzufügen**.
+2. Wählen Sie **Andere** → **Kalenderabo hinzufügen**.
+3. Fügen Sie den Kalender-Link ein.
+4. Wählen Sie **Weiter** und dann **Sichern**.
 
 ## Android (Google Kalender)
 
-Google Kalender kann ICS-Abos nur über den Browser hinzufügen:
+Google Kalender kann Kalender-Links nur über den Browser hinzufügen:
 
-1. Am PC [calendar.google.com](https://calendar.google.com) öffnen.
-2. Links neben „Weitere Kalender" auf **+** → **Per URL**.
-3. Feed-Link einfügen → **Kalender hinzufügen**.
-4. Auf dem Handy in der Google-Kalender-App unter Einstellungen den neuen
-   Kalender einblenden (Synchronisieren aktivieren).
+1. Öffnen Sie am PC [calendar.google.com](https://calendar.google.com).
+2. Wählen Sie links neben „Weitere Kalender“ das **+** und dann **Per URL**.
+3. Fügen Sie den Kalender-Link ein.
+4. Wählen Sie **Kalender hinzufügen**.
+5. Blenden Sie den neuen Kalender auf dem Handy in den Einstellungen der App ein.
 
 ## Wichtig (Datenschutz)
 
-- Der Feed-Link enthält einen Zugangsschlüssel. **Nur dienstlich weitergeben**
-  (IServ, E-Mail ans Kollegium) — nicht auf der Schulwebsite oder in sozialen
-  Medien veröffentlichen.
-- Der Kalender enthält ausschließlich schulische Termine. Bitte keine
-  personenbezogenen Daten (Namen von Schüler:innen etc.) in Termintitel oder
-  Notizen des Planners eintragen.
-- Bei versehentlicher Weitergabe: Schulleitung informieren — der Link kann
-  neu erzeugt werden.
+- Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen.
+- Geben Sie Links nur an Personen weiter, die alle Termine sehen dürfen.
+- Veröffentlichen Sie Links nicht auf der Schulwebsite oder in sozialen Medien.
+- Der Kalender enthält auch Orte und Notizen der Termine.
+- Tragen Sie im Planer keine Namen von Schülerinnen und Schülern in Titel, Orte
+  oder Notizen ein.
+- Ist ein Link in falsche Hände geraten? Informieren Sie die Schulleitung. Der
+  Planer kann einen Link nicht einzeln sperren oder neu erzeugen.
+
+## So prüfen Sie, ob es funktioniert
+
+Der neue Kalender zeigt die Termine des Schuljahres. Änderungen am Plan erscheinen
+beim nächsten Abgleich. Den Zeitpunkt bestimmt Ihr Kalenderprogramm.
+
+## Häufige Probleme
+
+- **Der Kalender bleibt leer:** Prüfen Sie, ob der Link vollständig eingefügt ist.
+- **Eine Änderung fehlt:** Warten Sie den nächsten Abgleich ab. Er kann mehrere
+  Stunden dauern.

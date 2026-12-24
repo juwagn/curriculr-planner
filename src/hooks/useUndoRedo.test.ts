@@ -108,4 +108,19 @@ describe('useUndoRedo', () => {
     // undo should NOT have fired — event count stays at 1
     expect(usePlannerStore.getState().doc!.events).toHaveLength(1);
   });
+
+  it('Ctrl+Z is ignored while a dialog is open', () => {
+    const doc = createEmptyDoc('Test', '25/26', '2025-08-11', '2025-08-11', '2026-06-26');
+    usePlannerStore.getState().setDoc(doc);
+    renderHook(() => useUndoRedo());
+    act(() => { usePlannerStore.getState().addEvent(makeEvent(doc.categories[0].id)); });
+
+    const dialog = document.createElement('div');
+    dialog.dataset.slot = 'dialog-content';
+    dialog.dataset.state = 'open';
+    document.body.appendChild(dialog);
+    act(() => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); });
+    dialog.remove();
+    expect(usePlannerStore.getState().doc!.events).toHaveLength(1);
+  });
 });

@@ -7,6 +7,10 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DiscardPrompt } from '@/components/ui/discard-prompt';
+import { FieldError } from '@/components/ui/field-error';
+import { announceIfHidden, deleteEventWithUndo } from '@/components/editor/plan-toasts';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { GroupChipsInput } from './GroupChipsInput';
 import { addGroup, hasGroup, normalizeGroups, removeGroup, resolveGroupName } from '@/lib/groups';
 import {
@@ -33,7 +37,7 @@ function matchCategoryByKeywords(title: string, cats: { id: string; keywords: st
   return null;
 }
 
-function initialForm(doc: PlannerDocument, existing: PlanEvent | null, presetDate?: string): PlanEvent {
+function initialForm(doc: PlannerDocument, existing: PlanEvent | null, presetDate?: string, draft?: Partial<PlanEvent>): PlanEvent {
   if (existing) return { ...existing };
   // Fall back to a date inside the schoolyear being planned: today if it
   // lies within the year, otherwise the first school day. Avoids defaulting
@@ -52,7 +56,8 @@ function initialForm(doc: PlannerDocument, existing: PlanEvent | null, presetDat
     categoryId: doc.categories[0]?.id ?? '',
     notes: '',
     location: '',
-    groups: []
+    groups: [],
+    ...draft
   };
 }
 
@@ -70,9 +75,9 @@ function changedFields(base: PlanEvent, form: PlanEvent): Partial<PlanEvent> {
     ...(form.end !== base.end && { end: form.end }),
     ...(TIME_KEYS.some((k) => form[k] !== base[k]) && { allDay, startTime, endTime }),
     ...(form.categoryId !== base.categoryId && { categoryId: form.categoryId }),
-    ...(form.location !== base.location && { location: form.location }),
-    ...(form.notes !== base.notes && { notes: form.notes }),
-    ...(form.groups.join('\n') !== base.groups.join('\n') && { groups: normalizeGroups(form.groups) })
+    ...((form.location ?? '') !== (base.location ?? '') && { location: form.location }),
+    ...((form.notes ?? '') !== (base.notes ?? '') && { notes: form.notes }),
+    ...([...form.groups].sort().join('\n') !== [...base.groups].sort().join('\n') && { groups: normalizeGroups(form.groups) })
   };
 }
 
@@ -82,7 +87,7 @@ export function EventModal() {
   if (!doc || !state.open) return null;
   // The form starts afresh per event, not whenever the plan changes underneath it.
   const eventId = state.mode === 'edit' ? state.eventId : undefined;
-  return <EventForm key={`${state.mode}:${eventId ?? state.presetDate ?? ''}`} doc={doc} eventId={eventId} presetDate={state.presetDate} />;
+  return <EventForm key={`${state.mode}:${eventId ?? state.presetDate ?? ''}`} doc={doc} eventId={eventId} presetDate={state.presetDate} draft={state.draft} />;
 }
 
 interface FieldProps {
@@ -97,12 +102,7 @@ function Field({ id, label, error, children }: FieldProps) {
     <div>
       <Label htmlFor={id}>{label}</Label>
       {children}
-      {error && (
-        <p id={`${id}-error`} className="mt-1 flex items-start gap-1 text-[13px] leading-[18px] text-[var(--color-danger)]">
-          <CircleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }
@@ -112,26 +112,28 @@ interface FormProps {
   /** Set when an existing event is edited. */
   eventId?: string;
   presetDate?: string;
+  /** Prefilled fields of a new event, e.g. from a template. */
+  draft?: Partial<PlanEvent>;
 }
 
-function EventForm({ doc, eventId, presetDate }: FormProps) {
+function EventForm({ doc, eventId, presetDate, draft }: FormProps) {
   const addEvent = usePlannerStore((s) => s.addEvent);
   const updateEvent = usePlannerStore((s) => s.updateEvent);
-  const deleteEvent = usePlannerStore((s) => s.deleteEvent);
   const close = useUiStore((s) => s.closeEventModal);
   const openSettings = useUiStore((s) => s.openSettings);
 
   const isEdit = eventId !== undefined;
   const existing = isEdit ? doc.events.find((e) => e.id === eventId) ?? null : null;
 
-  const [form, setForm] = useState<PlanEvent>(() => initialForm(doc, existing, presetDate));
+  const [form, setForm] = useState<PlanEvent>(() => initialForm(doc, existing, presetDate, draft));
   // The event as this dialog knows it; differences to `form` are the user's own changes.
   const [base, setBase] = useState(form);
+  const guard = useDiscardGuard(Object.keys(changedFields(base, form)).length > 0);
   const gone = isEdit && !existing;
   const [errors, setErrors] = useState<EventErrors>({});
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   // An existing or hand-picked category is never replaced by a guess from the title.
-  const [guessCategory, setGuessCategory] = useState(!isEdit);
+  const [guessCategory, setGuessCategory] = useState(!isEdit && !draft);
   // Last complete start/end pair. While a date is being typed the fields pass through
   // empty and absurd values that must not move the other field.
   const lastRange = useRef({ start: form.start, end: form.end });
@@ -154,7 +156,9 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
 
   const handleTitle = (title: string) => {
     const matched = guessCategory ? matchCategoryByKeywords(title, doc.categories) : null;
-    change(matched ? { title, categoryId: matched } : { title });
+    // Back to the original title: the guess goes too.
+    const guessed = guessCategory && title === base.title ? base.categoryId : matched;
+    change(guessed ? { title, categoryId: guessed } : { title });
   };
 
   const handleStart = (start: string) => {
@@ -189,7 +193,10 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
   const saveAsNew = () => {
     if (!passes(form)) return;
     const id = isEdit ? newUuid() : form.id;
-    if (addEvent({ ...form, id, groups: normalizeGroups(form.groups) })) close();
+    const event = { ...form, id, groups: normalizeGroups(form.groups) };
+    if (!addEvent(event)) return;
+    close();
+    announceIfHidden(event);
   };
 
   const handleSave = () => {
@@ -204,18 +211,21 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
       lastRange.current = { start: existing.start, end: existing.end };
       return;
     }
-    if (Object.keys(patch).length === 0 || updateEvent(existing.id, patch)) close();
+    if (Object.keys(patch).length === 0) return close();
+    if (!updateEvent(existing.id, patch)) return;
+    close();
+    announceIfHidden(result);
   };
 
   const confirmDelete = () => {
-    if (existing) deleteEvent(existing.id);
+    if (existing) deleteEventWithUndo(existing);
     close();
   };
 
   return (
     <>
-    <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto" onKeyDown={(e) => {
+    <Dialog open onOpenChange={(o) => !o && guard.dismiss(close)}>
+      <DialogContent className="max-w-lg" aria-describedby={undefined} onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') handleSave();
       }}>
         <DialogTitle>{isEdit ? 'Termin bearbeiten' : 'Neuer Termin'}</DialogTitle>
@@ -314,7 +324,7 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
             </Field>
             <button
               type="button"
-              onClick={() => { close(); openSettings('categories'); }}
+              onClick={() => guard.request(() => { close(); openSettings('categories'); })}
               className="mt-1 text-[12px] text-[var(--color-marine-700)] hover:underline"
             >
               <Settings className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />Kategorien verwalten
@@ -367,16 +377,22 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
         </div>
 
         <DialogFooter className="mt-6 gap-2">
-          {existing && (
-            <Button variant="destructive" onClick={() => setDeleteConfirm(true)} className="mr-auto">
-              Löschen
-            </Button>
-          )}
-          <Button variant="ghost" onClick={close}>Abbrechen</Button>
-          {gone ? (
-            <Button onClick={saveAsNew}>Als neuen Termin anlegen</Button>
+          {guard.asking ? (
+            <DiscardPrompt onKeep={guard.keep} onDiscard={guard.discard} />
           ) : (
-            <Button onClick={handleSave}>Speichern</Button>
+            <>
+              {existing && (
+                <Button variant="destructive" onClick={() => setDeleteConfirm(true)} className="mr-auto">
+                  Löschen
+                </Button>
+              )}
+              <Button variant="ghost" onClick={close}>Abbrechen</Button>
+              {gone ? (
+                <Button onClick={saveAsNew}>Als neuen Termin anlegen</Button>
+              ) : (
+                <Button onClick={handleSave}>Speichern</Button>
+              )}
+            </>
           )}
         </DialogFooter>
       </DialogContent>

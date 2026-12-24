@@ -6,6 +6,10 @@ import type { Category, PlanEvent } from '@/types';
 interface Props {
   event: PlanEvent;
   category: Category;
+  /** Day this block stands for; a multi-day event has one block per day. */
+  segmentDate: string;
+  /** Day of the table cell around it (Saturday for the whole weekend). */
+  cellDate: string;
   onClick(e: React.MouseEvent): void;
   conflictSeverity?: 'error' | 'warning';
   segmentPosition?: 'start' | 'middle' | 'end' | 'single';
@@ -24,19 +28,20 @@ function fmtTime(t?: string): string {
   return t.replace(':', '.');
 }
 
-export function EventBlock({ event, category, onClick, conflictSeverity, segmentPosition }: Props) {
+export function EventBlock({ event, category, segmentDate, cellDate, onClick, conflictSeverity, segmentPosition }: Props) {
   const pos = segmentPosition ?? 'single';
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: `event:${event.id}`,
-    data: { type: 'event', eventId: event.id },
+    // Unique per block, otherwise dnd-kit picks up the last one.
+    id: `event:${event.id}:${segmentDate}`,
+    data: { type: 'event', eventId: event.id, segmentDate, cellDate },
     attributes: { roleDescription: 'verschiebbarer Termin' }
   });
   const {
     listeners: resizeListeners,
     setNodeRef: setResizeNodeRef
   } = useDraggable({
-    id: `resize:${event.id}`,
-    data: { type: 'resize-end', eventId: event.id }
+    id: `resize:${event.id}:${segmentDate}`,
+    data: { type: 'resize-end', eventId: event.id, cellDate }
   });
 
   const roundLeft = pos === 'start' || pos === 'single';
@@ -64,7 +69,7 @@ export function EventBlock({ event, category, onClick, conflictSeverity, segment
       }}
       {...listeners}
       {...attributes}
-      className="relative w-full text-left rounded-[var(--radius-block)] pl-2 pr-3 py-1 leading-snug transition-all cursor-grab active:cursor-grabbing focus:outline-none focus-visible:shadow-[var(--cl-focus-ring)]"
+      className="relative w-full text-left rounded-[var(--radius-block)] pl-2 pr-3 py-1 leading-snug transition-all cursor-grab active:cursor-grabbing focus:outline-none focus-visible:shadow-[var(--cl-focus-ring)] forced-colors:border forced-colors:border-[CanvasText]"
       style={{
         backgroundColor: bg === '#FFFFFF' ? baseBg : bg,
         borderLeft: showLeftBorder ? `3px solid ${category.color}` : 'none',

@@ -1,7 +1,5 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { ColorPicker } from '@/components/ui/color-picker';
 import {
   Dialog,
   DialogContent,
@@ -11,45 +9,21 @@ import {
 } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { usePlannerStore } from '@/stores/planner';
-import { CATEGORY_PALETTE } from '@/lib/colors';
-import { slugify as deriveSlug } from '@/lib/slugify';
+import { newCategoryDraft, toCategories, toDraft, type CategoryDraft } from '@/lib/category-draft';
 import type { Category } from '@/types';
 import { toast } from 'sonner';
-import { X } from 'lucide-react';
-
-function nextPaletteColor(used: string[]): string {
-  const taken = new Set(used.map((c) => c.toUpperCase()));
-  return CATEGORY_PALETTE.find((c) => !taken.has(c.toUpperCase())) ?? CATEGORY_PALETTE[0];
-}
-
-/** The keyword field keeps its raw text; splitting while typing would swallow commas and spaces. */
-interface CategoryDraft extends Category {
-  keywordText: string;
-}
-
-function toDraft(c: Category): CategoryDraft {
-  return { ...c, keywordText: c.keywords.join(', ') };
-}
-
-function splitKeywords(text: string): string[] {
-  return text.split(',').map((s) => s.trim()).filter(Boolean);
-}
-
-function toCategories(drafts: CategoryDraft[]): Category[] {
-  return drafts.map(({ keywordText, ...c }) => ({
-    ...c,
-    label: c.label.trim(),
-    // A label without letters or digits ("***") yields no slug, but the plan needs one.
-    slug: c.slug || deriveSlug(c.label) || 'kategorie',
-    keywords: splitKeywords(keywordText)
-  }));
-}
+import { CategoryFields } from './CategoryFields';
+import { focusCategoryName } from './focus-category';
+import { useReportUnsaved } from './unsaved';
+import { sameValue } from '@/lib/same-value';
 
 export function CategoriesTab() {
   const doc = usePlannerStore((s) => s.doc);
   const updateCategories = usePlannerStore((s) => s.updateCategories);
   const reassignCategory = usePlannerStore((s) => s.reassignCategory);
   const [cats, setCats] = useState<CategoryDraft[]>(() => (doc?.categories ?? []).map(toDraft));
+  const [saved, setSaved] = useState(cats);
+  useReportUnsaved(!sameValue(cats, saved));
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
   const [reassignTo, setReassignTo] = useState<string>('');
   const [showMissing, setShowMissing] = useState(false);
@@ -65,17 +39,7 @@ export function CategoriesTab() {
   };
 
   const addCategory = () => {
-    setCats([
-      ...cats,
-      {
-        id: crypto.randomUUID(),
-        label: '',
-        color: nextPaletteColor(cats.map((c) => c.color)),
-        slug: '',
-        keywords: [],
-        keywordText: ''
-      }
-    ]);
+    setCats([...cats, newCategoryDraft(cats)]);
   };
 
   const requestDelete = (cat: Category) => {
@@ -99,66 +63,40 @@ export function CategoriesTab() {
     // Refuse before events are moved; this also stores the other rows.
     if (!allNamed(next)) return;
     reassignCategory(pendingDelete.id, reassignTo);
-    if (!updateCategories(toCategories(next))) return;
-    setCats(next);
+    const stored = toCategories(next);
+    if (!updateCategories(stored)) return;
+    showStored(stored);
     toast.success('Kategorie gelöscht, Termine umgehängt');
+  };
+
+  /** Continue with what the plan holds now, e.g. the slugs given to new categories. */
+  const showStored = (stored: Category[]) => {
+    const drafts = stored.map(toDraft);
+    setCats(drafts);
+    setSaved(drafts);
   };
 
   const allNamed = (list: CategoryDraft[]) => {
     const ok = list.every((c) => c.label.trim());
     setShowMissing(!ok);
-    if (!ok) toast.error('Jede Kategorie braucht einen Namen');
+    if (!ok) {
+      toast.error('Jede Kategorie braucht einen Namen');
+      focusCategoryName(list.findIndex((c) => !c.label.trim()));
+    }
     return ok;
   };
 
   const save = () => {
-    if (allNamed(cats) && updateCategories(toCategories(cats))) toast.success('Kategorien gespeichert');
+    if (!allNamed(cats)) return;
+    const next = toCategories(cats);
+    if (!updateCategories(next)) return;
+    showStored(next);
+    toast.success('Kategorien gespeichert');
   };
 
   return (
     <div className="space-y-3">
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="text-[12px] text-[var(--color-ink-500)]">
-            <th className="text-left py-2 font-semibold">Label</th>
-            <th className="text-left font-semibold pl-2">Farbe</th>
-            <th className="text-left font-semibold pl-2">Stichwörter</th>
-            <th className="w-8" />
-          </tr>
-        </thead>
-        <tbody>
-          {cats.map((c) => (
-            <tr key={c.id}>
-              <td className="py-1 pr-2 align-top">
-                <Input value={c.label} onChange={(e) => update(c.id, { label: e.target.value })} placeholder="Name" aria-label="Name der Kategorie" aria-invalid={(showMissing && !c.label.trim()) || undefined} />
-              </td>
-              <td className="py-1 pl-2 pr-2 align-middle">
-                <ColorPicker value={c.color} onChange={(color) => update(c.id, { color })} aria-label={`Farbe für ${c.label || 'Kategorie'}`} />
-              </td>
-              <td className="py-1 pl-2 pr-2 align-top">
-                <Input
-                  value={c.keywordText}
-                  onChange={(e) => update(c.id, { keywordText: e.target.value })}
-                  onBlur={() => update(c.id, { keywordText: splitKeywords(c.keywordText).join(', ') })}
-                  aria-label={`Stichwörter für ${c.label || 'Kategorie'}, durch Komma getrennt`}
-                  placeholder="z.B. konferenz, fk"
-                />
-              </td>
-              <td className="py-1 align-middle text-center">
-                <button
-                  type="button"
-                  onClick={() => requestDelete(c)}
-                  aria-label={`${c.label || 'Kategorie'} löschen`}
-                  className="relative after:absolute after:left-1/2 after:top-1/2 after:size-9 after:-translate-x-1/2 after:-translate-y-1/2 after:content-[''] pointer-coarse:after:size-10 text-[var(--color-ink-500)] hover:text-[var(--color-status-red)] transition-colors px-1"
-                  style={{ transitionDuration: 'var(--dur-state)' }}
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <CategoryFields categories={cats} onChange={update} onDelete={requestDelete} showMissing={showMissing} />
 
       <div className="flex items-center justify-between">
         <Button variant="ghost" onClick={addCategory}>+ Neue Kategorie</Button>
@@ -177,7 +115,7 @@ export function CategoriesTab() {
                 Kategorie umhängen:
               </DialogDescription>
               <Select value={reassignTo} onValueChange={setReassignTo}>
-                <SelectTrigger className="mt-2">
+                <SelectTrigger className="mt-2" aria-label="Neue Kategorie für diese Einträge">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

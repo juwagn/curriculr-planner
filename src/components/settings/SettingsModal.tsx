@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useUiStore, type SettingsTab } from '@/stores/ui';
 import { SchoolyearTab } from './SchoolyearTab';
@@ -8,6 +8,9 @@ import { TemplatesTab }  from './TemplatesTab';
 import { AppearanceTab } from './AppearanceTab';
 import { PublishTab }    from './PublishTab';
 import { InfoTab }       from './InfoTab';
+import { UnsavedContext } from './unsaved';
+import { DiscardPrompt } from '@/components/ui/discard-prompt';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 const NAV_GROUPS: { group: string; items: { value: SettingsTab; label: string }[] }[] = [
   {
@@ -50,6 +53,9 @@ export function SettingsModal() {
   const tab = useUiStore((s) => s.settingsTab);
   const setTab = useUiStore((s) => s.setSettingsTab);
 
+  const [unsaved, setUnsaved] = useState(false);
+  const guard = useDiscardGuard(unsaved);
+
   // Keep the active tab visible in the horizontally scrolling mobile nav.
   // Callback ref (not an effect): the dialog content mounts after this component, so a ref object is still null then.
   const activeRef = useCallback(
@@ -60,9 +66,10 @@ export function SettingsModal() {
   if (!open) return null;
 
   return (
-    <Dialog open onOpenChange={(o) => !o && close()}>
+    <Dialog open onOpenChange={(o) => !o && guard.dismiss(close)}>
       <DialogContent
         scrollBody={false}
+        aria-describedby={undefined}
         className="!max-w-[min(1060px,calc(100vw-2rem))] !w-[min(1060px,calc(100vw-2rem))] h-[min(680px,90vh)]"
       >
         {/* Accessible hidden title */}
@@ -113,7 +120,7 @@ export function SettingsModal() {
                   <button
                     key={value}
                     ref={tab === value ? activeRef : undefined}
-                    onClick={() => setTab(value)}
+                    onClick={() => { if (value !== tab) guard.request(() => setTab(value)); }}
                     aria-current={tab === value ? 'page' : undefined}
                     className="
                       text-left text-[13px] whitespace-nowrap
@@ -139,10 +146,17 @@ export function SettingsModal() {
           </nav>
 
           {/* ── Content area ── */}
-          <div className="relative flex-1 overflow-y-auto p-4 sm:p-6 sm:pt-12 min-w-0 bg-[var(--color-paper-card)]">
-            {CONTENT[tab]}
+          <div className="relative flex-1 overflow-y-auto p-4 sm:mt-11 sm:px-6 sm:pt-1 sm:pb-6 min-w-0 bg-[var(--color-paper-card)]">
+            <UnsavedContext value={setUnsaved}>{CONTENT[tab]}</UnsavedContext>
           </div>
         </div>
+        {guard.asking && (
+          <DiscardPrompt
+            onKeep={guard.keep}
+            onDiscard={guard.discard}
+            className="shrink-0 border-t border-[var(--color-ink-200)] bg-muted px-4 py-3"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

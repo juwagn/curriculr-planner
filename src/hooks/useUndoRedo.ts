@@ -15,6 +15,8 @@ export function useUndoRedo() {
       if (!meta || e.key.toLowerCase() !== 'z') return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      // The plan behind an open dialog must not change unseen.
+      if (document.querySelector('[data-slot="dialog-content"][data-state="open"]')) return;
       e.preventDefault();
       if (e.shiftKey) redo();
       else undo();

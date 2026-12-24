@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Plus, StickyNote, TriangleAlert } from 'lucide-react';
 import { useUiStore } from '@/stores/ui';
 import { annotationsForWeek } from '@/lib/annotations';
@@ -6,7 +5,6 @@ import { isHoliday } from '@/lib/schoolweeks';
 import { pastelize } from '@/lib/colors';
 import type { Category, PlanEvent } from '@/types';
 import type { Conflict } from '@/lib/conflicts';
-import { NotePopover } from './NotePopover';
 import { createOrPlaceAt } from './placement';
 import { useWeekData, dayIso, fmtDot } from './useWeekData';
 
@@ -75,20 +73,18 @@ function AgendaEvent({ event, category, conflicts, dayIso: iso, onOpen }: Agenda
  * Schulwochen column stays as the recognition mark on the left. Each event is
  * listed once per week, on its first day in that week.
  */
-export function WeekAgenda() {
-  const { doc, rows, filteredRows, categoryById, eventsByDate, conflictMap, rowHasEvents } = useWeekData();
+interface WeekAgendaProps {
+  onOpenNote(schoolweek: number, annotationId?: string): void;
+}
+
+export function WeekAgenda({ onOpenNote }: WeekAgendaProps) {
+  const { doc, filteredRows, categoryById, eventsByDate, conflictMap, rowHasEvents } = useWeekData();
   const openEdit = useUiStore((s) => s.openEditEvent);
   const currentQuarter = useUiStore((s) => s.currentQuarter);
-  const [notePopoverSw, setNotePopoverSw] = useState<number | null>(null);
-  const [notePopoverId, setNotePopoverId] = useState<string | null>(null);
 
   if (!doc) return null;
 
-  const popoverWeek =
-    notePopoverSw !== null ? rows.find((r) => r.kind === 'schoolweek' && r.index === notePopoverSw) : null;
-
   return (
-    <>
       <div className="flex flex-col gap-3">
         <h2 className="sr-only">Wochenübersicht Quartal {currentQuarter}</h2>
         {doc.events.length === 0 && (
@@ -203,9 +199,7 @@ export function WeekAgenda() {
                             type="button"
                             data-focus-key={`note:${a.id}`}
                             onClick={() => {
-                              if (row.kind !== 'schoolweek') return;
-                              setNotePopoverId(a.id);
-                              setNotePopoverSw(row.index);
+                              if (row.kind === 'schoolweek') onOpenNote(row.index, a.id);
                             }}
                             className="flex min-h-11 w-full items-start gap-2 rounded-[var(--radius-input)] border border-[var(--cl-gold-500)] bg-[var(--cl-gold-100)] px-3 py-2 text-left text-[13px] leading-[1.4] text-[var(--cl-ink-900)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none"
                           >
@@ -230,10 +224,7 @@ export function WeekAgenda() {
                     {isSchoolweek && (
                       <button
                         type="button"
-                        onClick={() => {
-                          setNotePopoverId(null);
-                          setNotePopoverSw(row.index);
-                        }}
+                        onClick={() => onOpenNote(row.index)}
                         className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-input)] px-2 text-[13px] font-medium text-[var(--cl-ink-500)] hover:bg-[var(--cl-bg)] hover:text-[var(--cl-ink-900)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none"
                       >
                         <StickyNote className="h-4 w-4" aria-hidden="true" />
@@ -248,18 +239,5 @@ export function WeekAgenda() {
           })}
         </ol>
       </div>
-      <NotePopover
-        week={
-          popoverWeek && popoverWeek.kind === 'schoolweek'
-            ? { index: popoverWeek.index, startDate: popoverWeek.startDate, endDate: popoverWeek.endDate }
-            : null
-        }
-        annotationId={notePopoverId}
-        onClose={() => {
-          setNotePopoverSw(null);
-          setNotePopoverId(null);
-        }}
-      />
-    </>
   );
 }

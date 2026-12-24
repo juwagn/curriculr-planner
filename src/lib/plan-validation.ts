@@ -134,7 +134,7 @@ const AREA: Record<string, string> = {
   holidays: 'Ferien',
   categories: 'Kategorie',
   events: 'Termin',
-  annotations: 'Anmerkung',
+  annotations: 'Notiz',
   availableGroups: 'Gruppe',
   ignoredConflicts: 'Ausgeblendeter Konflikt',
   templates: 'Vorlage',

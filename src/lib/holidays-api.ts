@@ -1,19 +1,22 @@
+import { z } from 'zod';
 import type { Holiday, ISODate } from '@/types';
+import { isPlausibleDate } from './plan-validation';
 
 const BASE_URL = 'https://openholidaysapi.org';
 
-export interface OpenHolidayName {
-  language: string;
-  text: string;
-}
+const ApiDate = z.string().refine(isPlausibleDate);
 
-export interface OpenHolidayItem {
-  id: string;
-  startDate: string;
-  endDate: string;
-  type: string;
-  name: OpenHolidayName[];
-}
+/** Only the fields used here; anything else the service sends is ignored. */
+const OpenHolidayItemSchema = z
+  .object({
+    startDate: ApiDate,
+    endDate: ApiDate,
+    name: z.array(z.object({ language: z.string(), text: z.string() }))
+  })
+  .refine((item) => item.startDate <= item.endDate);
+
+export type OpenHolidayItem = z.infer<typeof OpenHolidayItemSchema>;
+export type OpenHolidayName = OpenHolidayItem['name'][number];
 
 export interface GermanState {
   code: string;
@@ -64,10 +67,17 @@ export function mergeFetchedHolidays(existing: Holiday[], fetched: Holiday[]): H
   return [...manual, ...fetched];
 }
 
-async function fetchJson(url: string): Promise<OpenHolidayItem[]> {
+const UNREADABLE = 'Die Antwort von openholidaysapi.org ist nicht lesbar.';
+
+/** Trust boundary: single unusable entries are left out, an unusable answer is an error. */
+async function fetchItems(url: string): Promise<OpenHolidayItem[]> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`OpenHolidays-Abruf fehlgeschlagen (${res.status})`);
-  return (await res.json()) as OpenHolidayItem[];
+  if (!res.ok) throw new Error(`openholidaysapi.org meldet einen Fehler (${res.status}).`);
+  const body: unknown = await res.json().catch(() => null);
+  if (!Array.isArray(body)) throw new Error(UNREADABLE);
+  const items = body.flatMap((raw) => OpenHolidayItemSchema.safeParse(raw).data ?? []);
+  if (body.length > 0 && items.length === 0) throw new Error(UNREADABLE);
+  return items;
 }
 
 export async function fetchHolidays(
@@ -79,8 +89,8 @@ export async function fetchHolidays(
     `countryIsoCode=DE&subdivisionCode=${encodeURIComponent(stateCode)}` +
     `&languageIsoCode=DE&validFrom=${encodeURIComponent(from)}&validTo=${encodeURIComponent(to)}`;
   const [school, pub] = await Promise.all([
-    fetchJson(`${BASE_URL}/SchoolHolidays?${query}`),
-    fetchJson(`${BASE_URL}/PublicHolidays?${query}`)
+    fetchItems(`${BASE_URL}/SchoolHolidays?${query}`),
+    fetchItems(`${BASE_URL}/PublicHolidays?${query}`)
   ]);
   return [
     ...school.map((item) => mapHoliday(item, 'ferien')),

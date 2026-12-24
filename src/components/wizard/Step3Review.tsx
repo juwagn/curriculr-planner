@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { computeSchoolweeks } from '@/lib/schoolweeks';
+import { formatDate } from '@/lib/date-format';
 import type { PlannerDocument } from '@/types';
 
 interface Props {
@@ -24,23 +25,23 @@ export function Step3Review({ doc, onBack, onCreate }: Props) {
         <dd className="font-semibold text-[var(--color-ink-900)]">{doc.meta.name}</dd>
 
         <dt className="text-[var(--color-ink-500)]">Erster Schultag</dt>
-        <dd className="tabular-nums">{sy.firstSchoolDay}</dd>
+        <dd className="tabular-nums">{formatDate(sy.firstSchoolDay)}</dd>
 
         <dt className="text-[var(--color-ink-500)]">Erster Unterrichtstag</dt>
-        <dd className="tabular-nums">{sy.firstTeachingDay}</dd>
+        <dd className="tabular-nums">{formatDate(sy.firstTeachingDay)}</dd>
 
         <dt className="text-[var(--color-ink-500)]">Letzter Schultag</dt>
-        <dd className="tabular-nums">{sy.lastSchoolDay}</dd>
+        <dd className="tabular-nums">{formatDate(sy.lastSchoolDay)}</dd>
 
-        <dt className="text-[var(--color-ink-500)]">Ferien-Blöcke</dt>
+        <dt className="text-[var(--color-ink-500)]">Ferienzeiten</dt>
         <dd className="tabular-nums">{sy.holidays.length}</dd>
 
-        <dt className="text-[var(--color-ink-500)]">Quartal-Grenzen</dt>
-        <dd className="tabular-nums">{sy.quarterBoundaries.join(' · ')}</dd>
+        <dt className="text-[var(--color-ink-500)]">Quartalsgrenzen</dt>
+        <dd className="tabular-nums">{sy.quarterBoundaries.map(formatDate).join(' · ')}</dd>
 
         <dt className="text-[var(--color-ink-500)]">Schulwochen</dt>
         <dd className="font-semibold text-[var(--color-marine-700)] tabular-nums">
-          {weeks.length} (SW 00 – SW {weeks.length - 1})
+          {weeks.length} (SW 00 – SW {String(weeks.length - 1).padStart(2, '0')})
         </dd>
 
         <dt className="text-[var(--color-ink-500)]">Kategorien</dt>
@@ -51,8 +52,8 @@ export function Step3Review({ doc, onBack, onCreate }: Props) {
       </dl>
 
       <div className="flex justify-between pt-4 border-t border-[var(--color-ink-200)]">
-        <Button variant="ghost" onClick={onBack}>← Zurück</Button>
-        <Button onClick={onCreate} size="lg">Plan erstellen →</Button>
+        <Button variant="ghost" onClick={onBack}>Zurück</Button>
+        <Button onClick={onCreate}>Plan erstellen</Button>
       </div>
     </div>
   );

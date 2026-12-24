@@ -1,164 +1,119 @@
-import { useMemo, type MouseEvent } from 'react';
-import { getDay, parseISO } from 'date-fns';
+import { memo, useMemo, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import { Plus, StickyNote } from 'lucide-react';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
-import { computeSchoolweeks, findSchoolweek, isHoliday } from '@/lib/schoolweeks';
+import { useIsNarrow } from '@/hooks/useMediaQuery';
+import { computeSchoolweeks, isHoliday } from '@/lib/schoolweeks';
 import { groupEventsByDay } from '@/lib/event-days';
+import { categoryCodes } from '@/lib/category-codes';
 import { pastelize } from '@/lib/colors';
-import type { PlanEvent, Category } from '@/types';
-import { annotationsForWeek } from '@/lib/annotations';
+import { formatLongDate } from '@/lib/date-format';
+import { todayIso } from '@/lib/plan-validation';
+import type { Category, Holiday, PlanEvent } from '@/types';
+import { DayEventsPopover } from './DayEventsPopover';
+import { createOrPlaceAt } from './placement';
+import { useRovingGrid } from './roving-grid';
+import { YearAgenda } from './YearAgenda';
+import { monthRows } from './year-months';
 
 // taste-skill-ignore: Ferien-Schraffur ist eine Datenmarkierung
 const FERIEN_HATCH =
   'repeating-linear-gradient(45deg, var(--color-ferien-a) 0 3px, var(--color-ferien-b) 3px 6px)';
 
-const MONTHS_DE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
+// Borders instead of background fills: they keep 3:1 and survive forced-colors.
+const FERIEN_LINE = 'block border-b-2 border-solid border-[var(--color-ink-500)]';
+const FEIERTAG_MARK = 'block size-2 border-2 border-solid border-[var(--color-ink-500)]';
 
-interface MonthRow {
-  year: number;
-  month: number; // 0-based
-  label: string;
-}
+const NO_EVENTS: PlanEvent[] = [];
+const COLUMNS = Array.from({ length: 31 }, (_, i) => i + 1);
 
-function pad(n: number): string {
-  return n.toString().padStart(2, '0');
-}
-
-function formatIsoDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return `${d}. ${MONTHS_DE[m - 1]} ${y}`;
-}
-
-/** Stops an absurd stored schoolyear (year 0026) from rendering thousands of months. */
-const MAX_MONTHS = 48;
-
-function monthRows(firstISO: string, lastISO: string): MonthRow[] {
-  const [fy, fm] = firstISO.split('-').map(Number);
-  const [ly, lm] = lastISO.split('-').map(Number);
-  const rows: MonthRow[] = [];
-  let y = fy;
-  let m = fm - 1;
-  while (rows.length < MAX_MONTHS && (y < ly || (y === ly && m <= lm - 1))) {
-    rows.push({ year: y, month: m, label: `${MONTHS_DE[m]} ${y}` });
-    m++;
-    if (m > 11) {
-      m = 0;
-      y++;
-    }
+/** "Dienstag, 15. September 2026, 2 Termine: Wandertag (Ausflug), …" */
+function cellName(iso: string, events: PlanEvent[], categories: Map<string, Category>, holiday: Holiday | null, noteCount: number): string {
+  const parts = [formatLongDate(iso)];
+  if (holiday) parts.push(holiday.label);
+  if (events.length > 0) {
+    const list = events.map((e) => `${e.title} (${categories.get(e.categoryId)?.label ?? 'ohne Kategorie'})`);
+    parts.push(`${events.length === 1 ? 'Termin' : `${events.length} Termine`}: ${list.join(', ')}`);
   }
-  return rows;
-}
-
-function daysInMonth(year: number, month0: number): number {
-  return new Date(year, month0 + 1, 0).getDate();
+  if (noteCount > 0) parts.push(`${noteCount} ${noteCount === 1 ? 'Notiz' : 'Notizen'} in dieser Schulwoche`);
+  return parts.join(', ');
 }
 
 interface GridCellProps {
   iso: string;
   events: PlanEvent[];
-  holiday: boolean;
-  feiertag?: boolean;
-  /** Category color of the first event on this day, if any. */
-  color?: string;
-  title: string;
-  categories: Category[];
+  holiday: Holiday | null;
+  categories: Map<string, Category>;
+  codes: Map<string, string>;
   noteCount: number;
+  tabbable: boolean;
 }
 
-function GridCell({ iso, events, holiday, feiertag, color, title, categories, noteCount }: GridCellProps) {
-  const openCreateEvent = useUiStore((s) => s.openCreateEvent);
-  const openEditEvent = useUiStore((s) => s.openEditEvent);
+/** Clicks and keys are handled by the table, see `YearTable`. */
+const GridCell = memo(function GridCell({ iso, events, holiday, categories, codes, noteCount, tabbable }: GridCellProps) {
   const { isOver, setNodeRef } = useDroppable({ id: `cell:${iso}`, data: { type: 'cell', iso } });
 
-  const handleClick = () => {
-    const armed = useUiStore.getState().armedTemplateId;
-    if (armed) {
-      const newId = usePlannerStore.getState().createEventFromTemplate(armed, iso);
-      if (newId) {
-        openEditEvent(newId);
-        useUiStore.getState().armTemplate(null);
-      }
-      return;
-    }
-    const first = events[0];
-    if (first) openEditEvent(first.id);
-    else openCreateEvent(iso);
-  };
-
-  const handleAdd = (e: MouseEvent) => {
-    e.stopPropagation();
-    const armed = useUiStore.getState().armedTemplateId;
-    if (armed) {
-      const newId = usePlannerStore.getState().createEventFromTemplate(armed, iso);
-      if (newId) {
-        openEditEvent(newId);
-        useUiStore.getState().armTemplate(null);
-      }
-      return;
-    }
-    openCreateEvent(iso);
-  };
-
-  const hasEvent = events.length > 0;
-  const showHatch = holiday && !hasEvent;
-  const showFeiertag = feiertag && !hasEvent;
-  const cellStyle: React.CSSProperties = hasEvent && color
+  const first = events[0];
+  const color = first && categories.get(first.categoryId)?.color;
+  const isFerien = holiday?.type === 'ferien';
+  const isFeiertag = holiday?.type === 'feiertag';
+  const cellStyle: React.CSSProperties = color
     ? { backgroundColor: pastelize(color) }
-    : showHatch
+    : isFerien
       ? { backgroundImage: FERIEN_HATCH }
-      : showFeiertag
+      : isFeiertag
         ? { backgroundColor: 'var(--color-feiertag-bg)' }
         : {};
 
   const cell = (
     <td
       ref={setNodeRef}
-      aria-label={iso}
-      data-has-event={hasEvent ? 'true' : 'false'}
+      tabIndex={tabbable ? 0 : -1}
+      data-cell-id={iso}
+      aria-label={cellName(iso, events, categories, holiday, noteCount)}
+      data-has-event={first ? 'true' : 'false'}
       data-event-count={events.length}
-      title={hasEvent ? undefined : title}
-      onClick={handleClick}
+      title={!first && holiday ? holiday.label : undefined}
       className={
-        'group relative min-w-6 cursor-pointer border border-[var(--color-ink-200)] text-center ' +
+        'group relative min-w-6 cursor-pointer border border-[var(--color-ink-200)] text-center focus-visible:z-[1] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-marine-800)] ' +
         (isOver ? 'ring-2 ring-inset ring-[var(--color-marine-500)] ' : '')
       }
       style={cellStyle}
     >
-      {hasEvent && (
-        <span
-          className="pointer-events-none mx-auto block h-2 w-2 rounded-full ring-1 ring-black/10"
-          style={{ backgroundColor: color }}
-          aria-hidden="true"
-        />
+      {first && (
+        <span className="pointer-events-none text-[12px] font-semibold text-[var(--cl-on-gold)]">{codes.get(first.categoryId) ?? '?'}</span>
       )}
+      {isFerien && <span className={`pointer-events-none absolute inset-x-0 bottom-0 ${FERIEN_LINE}`} />}
+      {isFeiertag && <span className={`pointer-events-none absolute right-0.5 top-0.5 ${FEIERTAG_MARK}`} />}
       {events.length > 1 && (
         <span className="pointer-events-none absolute left-0 top-0 rounded-br bg-[var(--color-marine-800)] px-[3px] text-[12px] font-semibold leading-tight text-[var(--color-paper-card)]">
           {events.length}
         </span>
       )}
       {noteCount > 0 && (
-        <span className="pointer-events-none absolute bottom-0 left-0 rounded-tr bg-[var(--color-gelb-500)] px-[3px] text-[12px] font-semibold leading-tight text-[var(--color-ink-900)]" title={`${noteCount} Anmerkung${noteCount === 1 ? '' : 'en'} in dieser Schulwoche`}>
+        <span className="pointer-events-none absolute bottom-0 left-0 rounded-tr bg-[var(--color-gelb-500)] px-[3px] text-[12px] font-semibold leading-tight text-[var(--cl-on-gold)]">
           <StickyNote className="inline h-3 w-3" aria-hidden="true" />{noteCount > 1 ? noteCount : ''}
         </span>
       )}
-      {hasEvent && (
+      {first && (
+        // Mouse shortcut; by keyboard "Termin anlegen" in the header does the same.
         <button
           type="button"
-          onClick={handleAdd}
-          aria-label={`Weiteren Termin am ${iso} hinzufügen`}
-          title="Weiteren Termin hinzufügen"
-          className="absolute bottom-0.5 right-0.5 hidden h-4 w-4 items-center justify-center rounded-full bg-[var(--color-marine-800)] text-[var(--color-paper-card)] shadow-sm hover:opacity-90 group-hover:flex"
+          data-add
+          tabIndex={-1}
+          aria-label={`Weiteren Termin am ${formatLongDate(iso)} anlegen`}
+          title="Weiteren Termin anlegen"
+          className="absolute bottom-0.5 right-0.5 hidden h-4 w-4 items-center justify-center rounded-full bg-[var(--color-marine-800)] text-[var(--color-paper-card)] hover:opacity-90 group-hover:flex"
         >
-          <Plus className="h-3 w-3" strokeWidth={3} />
+          <Plus className="h-3 w-3" strokeWidth={3} aria-hidden="true" />
         </button>
       )}
     </td>
   );
 
-  if (!hasEvent) return cell;
+  if (!first) return cell;
 
   return (
     <TooltipPrimitive.Root>
@@ -170,25 +125,15 @@ function GridCell({ iso, events, holiday, feiertag, color, title, categories, no
           className="z-50 rounded-lg border border-[var(--cl-line)] px-3 py-2 text-xs shadow-[var(--cl-shadow-float)]"
           style={{ background: 'var(--cl-surface)', color: 'var(--cl-ink-900)', maxWidth: 240 }}
         >
-          <p className="mb-1.5 text-[12px] font-semibold text-[var(--cl-ink-500)]">
-            {formatIsoDate(iso)}
-          </p>
+          <p className="mb-1.5 text-[12px] font-semibold text-[var(--cl-ink-500)]">{formatLongDate(iso)}</p>
           {events.map((ev, i) => {
-            const cat = categories.find((c) => c.id === ev.categoryId);
+            const cat = categories.get(ev.categoryId);
             return (
               <div key={ev.id} className={i > 0 ? 'mt-1.5 border-t border-[var(--cl-line)] pt-1.5' : ''}>
-                <div className="flex items-center gap-1.5">
-                  {cat && (
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-full ring-1 ring-black/10"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                  )}
-                  <span className="font-semibold leading-tight">{ev.title}</span>
-                </div>
+                <span className="block font-semibold leading-tight">{ev.title}</span>
                 {cat && (
                   <span
-                    className="ml-3.5 mt-0.5 inline-block rounded-[var(--radius-input)] px-1.5 py-px text-[12px] font-medium"
+                    className="mt-0.5 inline-block rounded-[var(--radius-input)] px-1.5 py-px text-[12px] font-medium"
                     style={{ background: pastelize(cat.color), color: 'var(--cl-on-gold)' }}
                   >
                     {cat.label}
@@ -202,107 +147,152 @@ function GridCell({ iso, events, holiday, feiertag, color, title, categories, no
       </TooltipPrimitive.Portal>
     </TooltipPrimitive.Root>
   );
+});
+
+function Legend({ categories, codes }: { categories: Category[]; codes: Map<string, string> }) {
+  return (
+    <ul aria-label="Legende" className="m-0 flex list-none flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] text-[var(--color-ink-500)]">
+      {categories.map((c) => (
+        <li key={c.id} className="inline-flex items-center gap-1.5">
+          <span
+            className="inline-block min-w-6 rounded-[2px] border border-[var(--cl-border)] px-0.5 text-center font-semibold text-[var(--cl-on-gold)]"
+            style={{ backgroundColor: pastelize(c.color) }}
+          >
+            {codes.get(c.id)}
+          </span>
+          {c.label}
+        </li>
+      ))}
+      <li className="inline-flex items-center gap-1.5">
+        <span className="flex h-3.5 w-5 flex-col justify-end" style={{ backgroundImage: FERIEN_HATCH }} aria-hidden="true">
+          <span className={FERIEN_LINE} />
+        </span>
+        Ferien
+      </li>
+      <li className="inline-flex items-center gap-1.5">
+        <span className="flex h-3.5 w-5 justify-end p-0.5" style={{ backgroundColor: 'var(--color-feiertag-bg)' }} aria-hidden="true">
+          <span className={FEIERTAG_MARK} />
+        </span>
+        Feiertag
+      </li>
+    </ul>
+  );
 }
 
-export function YearGrid() {
+function YearTable() {
   const doc = usePlannerStore((s) => s.doc);
+  const [chosenDay, setChosenDay] = useState<{ iso: string; cell: HTMLElement } | null>(null);
 
-  const rows = useMemo(
-    () => (doc ? monthRows(doc.schoolyear.firstSchoolDay, doc.schoolyear.lastSchoolDay) : []),
-    [doc]
-  );
-
+  const schoolyear = doc?.schoolyear;
   const events = doc?.events;
-  const weeks = useMemo(() => (doc ? computeSchoolweeks(doc.schoolyear) : []), [doc]);
+  const annotations = doc?.annotations;
+  const categories = doc?.categories;
+  const months = useMemo(() => (schoolyear ? monthRows(schoolyear.firstSchoolDay, schoolyear.lastSchoolDay) : []), [schoolyear]);
+  const grid = useMemo(() => months.map((m) => m.days), [months]);
   const eventsByDate = useMemo(() => groupEventsByDay(events ?? []), [events]);
+  const categoryById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c])), [categories]);
+  const codes = useMemo(() => categoryCodes(categories ?? []), [categories]);
+  const notesByMonday = useMemo(() => {
+    const mondays = new Set(schoolyear ? computeSchoolweeks(schoolyear).map((w) => w.startDate) : []);
+    const counts = new Map<string, number>();
+    for (const a of annotations ?? []) {
+      if (a.text.trim() && mondays.has(a.weekStart)) counts.set(a.weekStart, (counts.get(a.weekStart) ?? 0) + 1);
+    }
+    return counts;
+  }, [schoolyear, annotations]);
 
-  if (!doc) return null;
+  const today = todayIso();
+  const { activeId, onFocus, onKeyDown } = useRovingGrid(grid, grid.some((m) => m.includes(today)) ? today : schoolyear?.firstSchoolDay);
 
-  const cols = Array.from({ length: 31 }, (_, i) => i + 1);
+  if (!doc || !schoolyear) return null;
+
+  const activate = (iso: string, cell: HTMLElement) => {
+    const dayEvents = eventsByDate.get(iso) ?? NO_EVENTS;
+    const { armedTemplateId, openEditEvent } = useUiStore.getState();
+    if (armedTemplateId || dayEvents.length === 0) createOrPlaceAt(iso);
+    else if (dayEvents.length === 1) openEditEvent(dayEvents[0].id);
+    else setChosenDay({ iso, cell });
+  };
+
+  const handleClick = (e: MouseEvent<HTMLElement>) => {
+    if (!(e.target instanceof Element)) return;
+    const cell = e.target.closest<HTMLElement>('[data-cell-id]');
+    const iso = cell?.dataset.cellId;
+    if (!cell || !iso) return;
+    if (e.target.closest('[data-add]')) createOrPlaceAt(iso);
+    else activate(iso, cell);
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    onKeyDown(e);
+    if ((e.key !== 'Enter' && e.key !== ' ') || !(e.target instanceof HTMLElement) || !e.target.dataset.cellId) return;
+    e.preventDefault();
+    activate(e.target.dataset.cellId, e.target);
+  };
 
   return (
     <TooltipPrimitive.Provider delayDuration={400}>
-    <div className="flex h-full w-full flex-col gap-3 overflow-hidden">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-1 text-[12px] text-[var(--color-ink-500)]">
-        {doc.categories.map((c) => (
-          <span key={c.id} className="inline-flex items-center gap-1.5">
-            <span
-              className="inline-block h-2.5 w-2.5 rounded-full ring-1 ring-black/10"
-              style={{ backgroundColor: c.color }}
-            />
-            {c.label}
-          </span>
-        ))}
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="inline-block h-2.5 w-3.5 rounded-[2px] ring-1 ring-black/10"
-            style={{ backgroundImage: FERIEN_HATCH }}
-          />
-          Ferien
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <span
-            className="inline-block h-2.5 w-3.5 rounded-[2px] ring-1 ring-black/10"
-            style={{ backgroundColor: 'var(--color-feiertag-bg)' }}
-          />
-          Feiertag
-        </span>
-      </div>
-      <div className="min-h-0 flex-1 overflow-auto">
-      <table className="h-full w-full table-fixed border-collapse text-sm">
-        <thead>
-          <tr>
-            <th className="sticky left-0 z-10 w-24 bg-[var(--color-paper-card)] px-2 py-1 text-left">Monat</th>
-            {cols.map((d) => (
-              <th key={d} scope="col" className="px-0 py-1 text-center text-[var(--color-ink-500)]">
-                {d}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => {
-            const dim = daysInMonth(row.year, row.month);
-            return (
-              <tr key={`${row.year}-${row.month}`}>
-                <th
-                  scope="row"
-                  className="sticky left-0 z-10 w-24 whitespace-nowrap bg-[var(--color-paper-card)] px-2 py-1 text-left font-medium text-[var(--color-marine-800)]"
-                >
-                  {row.label}
-                </th>
-                {cols.map((d) => {
-                  if (d > dim) return <td key={d} className="bg-[var(--color-paper-bg)]" aria-hidden="true" />;
-                  const iso = `${String(row.year).padStart(4, '0')}-${pad(row.month + 1)}-${pad(d)}`;
-                  const evs = eventsByDate.get(iso) ?? [];
-                  const holiday = isHoliday(iso, doc.schoolyear.holidays);
-                  const first = evs[0];
-                  const color = first ? doc.categories.find((c) => c.id === first.categoryId)?.color : undefined;
-                  const week = findSchoolweek(iso, weeks);
-                  const noteCount = week && getDay(parseISO(iso)) === 1
-                    ? annotationsForWeek(doc.annotations, week.startDate).filter((annotation) => annotation.text.trim().length > 0).length
-                    : 0;
-                  return (
-                    <GridCell
-                      key={d}
-                      iso={iso}
-                      events={evs}
-                      holiday={!!holiday && holiday.type === 'ferien'}
-                      feiertag={!!holiday && holiday.type === 'feiertag'}
-                      color={color}
-                      title={evs.map((e) => e.title).join(', ') || holiday?.label || iso}
-                      categories={doc.categories}
-                      noteCount={noteCount}
-                    />
-                  );
-                })}
+      <div className="flex h-full w-full flex-col gap-3 overflow-hidden">
+        <Legend categories={doc.categories} codes={codes} />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <table
+            role="grid"
+            aria-label="Jahresübersicht"
+            onClick={handleClick}
+            onKeyDown={handleKeyDown}
+            onFocus={onFocus}
+            className="h-full w-full table-fixed border-collapse text-sm"
+          >
+            <thead>
+              <tr>
+                <th scope="col" className="sticky left-0 z-10 w-24 bg-[var(--color-paper-card)] px-2 py-1 text-left">Monat</th>
+                {COLUMNS.map((d) => (
+                  <th key={d} scope="col" className="px-0 py-1 text-center text-[var(--color-ink-500)]">
+                    {d}
+                  </th>
+                ))}
               </tr>
-            );
-          })}
-        </tbody>
-      </table>
+            </thead>
+            <tbody>
+              {months.map((month) => (
+                <tr key={month.key}>
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 w-24 whitespace-nowrap bg-[var(--color-paper-card)] px-2 py-1 text-left font-medium text-[var(--color-marine-800)]"
+                  >
+                    {month.short}
+                  </th>
+                  {month.days.map((iso) => (
+                    <GridCell
+                      key={iso}
+                      iso={iso}
+                      events={eventsByDate.get(iso) ?? NO_EVENTS}
+                      holiday={isHoliday(iso, schoolyear.holidays)}
+                      categories={categoryById}
+                      codes={codes}
+                      noteCount={notesByMonday.get(iso) ?? 0}
+                      tabbable={iso === activeId}
+                    />
+                  ))}
+                  {COLUMNS.slice(month.days.length).map((d) => (
+                    <td key={d} className="bg-[var(--color-paper-bg)]" aria-hidden="true" />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </div>
+      <DayEventsPopover
+        day={chosenDay}
+        events={(chosenDay && eventsByDate.get(chosenDay.iso)) ?? NO_EVENTS}
+        categories={doc.categories}
+        onClose={() => setChosenDay(null)}
+      />
     </TooltipPrimitive.Provider>
   );
+}
+
+export function YearGrid() {
+  return useIsNarrow() ? <YearAgenda /> : <YearTable />;
 }

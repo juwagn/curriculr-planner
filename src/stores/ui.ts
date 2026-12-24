@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { PrintScope } from '@/lib/print-model';
+import type { PlanEvent } from '@/types';
 
 export type ViewMode = 'table' | 'year';
 export type Density = 'auto' | 'compact' | 'standard' | 'roomy';
@@ -19,7 +20,16 @@ interface UiState {
   armedTemplateId: string | null;
   settingsModalOpen: boolean;
   settingsTab: SettingsTab;
-  eventModalState: { open: false } | { open: true; mode: 'create' | 'edit'; eventId?: string; presetDate?: string };
+  eventModalState:
+    | { open: false }
+    | {
+        open: true;
+        mode: 'create' | 'edit';
+        eventId?: string;
+        presetDate?: string;
+        /** Prefilled fields of a new event, e.g. from a template. Nothing is stored before saving. */
+        draft?: Partial<PlanEvent>;
+      };
   viewMode: ViewMode;
   density: Density;
   helpOpen: boolean;
@@ -35,7 +45,7 @@ interface UiState {
   openSettings(tab?: SettingsTab): void;
   setSettingsTab(tab: SettingsTab): void;
   closeSettings(): void;
-  openCreateEvent(presetDate?: string): void;
+  openCreateEvent(presetDate?: string, draft?: Partial<PlanEvent>): void;
   openEditEvent(eventId: string): void;
   closeEventModal(): void;
   setViewMode(v: ViewMode): void;
@@ -100,8 +110,8 @@ export const useUiStore = create<UiState>((set, get) => ({
   openSettings(tab) { set({ settingsModalOpen: true, ...(tab ? { settingsTab: tab } : {}) }); },
   setSettingsTab(tab) { set({ settingsTab: tab }); },
   closeSettings() { set({ settingsModalOpen: false }); },
-  openCreateEvent(presetDate) {
-    set({ eventModalState: { open: true, mode: 'create', presetDate } });
+  openCreateEvent(presetDate, draft) {
+    set({ eventModalState: { open: true, mode: 'create', presetDate, draft } });
   },
   openEditEvent(eventId) {
     set({ eventModalState: { open: true, mode: 'edit', eventId } });

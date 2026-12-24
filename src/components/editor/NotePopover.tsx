@@ -5,6 +5,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { usePlannerStore } from '@/stores/planner';
 import { annotationsForWeek } from '@/lib/annotations';
+import { formatDayMonth } from '@/lib/date-format';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
+import { DiscardPrompt } from '@/components/ui/discard-prompt';
+import { deleteNoteWithUndo } from './plan-toasts';
 import { computeSchoolweeks, type SchoolweekRange } from '@/lib/schoolweeks';
 
 interface Props {
@@ -31,7 +35,6 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
   const doc = usePlannerStore((state) => state.doc);
   const addAnnotation = usePlannerStore((state) => state.addAnnotation);
   const updateAnnotation = usePlannerStore((state) => state.updateAnnotation);
-  const deleteAnnotation = usePlannerStore((state) => state.deleteAnnotation);
   const moveAnnotation = usePlannerStore((state) => state.moveAnnotation);
   const annotations = useMemo(
     () => (doc ? annotationsForWeek(doc.annotations, week.startDate) : []),
@@ -45,6 +48,7 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
   const [targetWeekStart, setTargetWeekStart] = useState(week.startDate);
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const gone = selectedId !== null && !selected;
+  const guard = useDiscardGuard(text !== baseText);
   const allWeeks = useMemo(() => (doc ? computeSchoolweeks(doc.schoolyear) : []), [doc]);
 
   if (!doc) return null;
@@ -60,7 +64,7 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
     const trimmed = text.trim();
     if (selected && selectedId) {
       if (trimmed && text !== baseText) updateAnnotation(selectedId, { text });
-      else if (!trimmed) deleteAnnotation(selectedId);
+      else if (!trimmed) deleteNoteWithUndo(selected);
     } else if (trimmed) {
       addAnnotation(week.startDate, text);
     }
@@ -75,32 +79,33 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md">
-        <DialogTitle>Anmerkungen · SW {week.index.toString().padStart(2, '0')}</DialogTitle>
+    <Dialog open onOpenChange={(open) => !open && guard.dismiss(onClose)}>
+      <DialogContent className="max-w-md" aria-describedby={undefined}>
+        <DialogTitle>Notizen · SW {week.index.toString().padStart(2, '0')}</DialogTitle>
         <p className="text-[13px] text-[var(--color-ink-500)] tabular-nums">
-          {week.startDate} – {week.endDate}
+          {formatDayMonth(week.startDate)}–{formatDayMonth(week.endDate)}
         </p>
         {annotations.length > 0 && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Vorhandene Anmerkungen">
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Vorhandene Notizen">
             {annotations.map((item, index) => (
-              <button key={item.id} type="button" onClick={() => select(item.id)}
+              <button key={item.id} type="button" onClick={() => { if (item.id !== selectedId) guard.request(() => select(item.id)); }}
+                aria-pressed={selectedId === item.id}
                 className={`min-h-9 rounded-[var(--radius-block)] border px-2 text-[12px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-marine-800)] ${selectedId === item.id ? 'border-[var(--color-marine-800)] bg-[var(--color-gelb-100)] text-[var(--color-ink-900)]' : 'border-[var(--color-ink-200)] bg-[var(--color-paper-bg)] text-[var(--color-ink-500)]'}`}>
-                Anmerkung {index + 1}
+                Notiz {index + 1}
               </button>
             ))}
-            <button type="button" onClick={() => select(null)}
+            <button type="button" onClick={() => { if (selectedId !== null) guard.request(() => select(null)); }}
               className="min-h-9 rounded-[var(--radius-block)] border border-dashed border-[var(--color-ink-300)] px-2 text-[12px] font-medium text-[var(--color-marine-800)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-marine-800)]">
               + Hinzufügen
             </button>
           </div>
         )}
-        {annotations.length === 0 && <p className="text-[13px] text-[var(--color-ink-500)]">Neue Anmerkung für diese Schulwoche.</p>}
-        <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} maxLength={500} autoFocus aria-label="Text der Anmerkung" />
+        {annotations.length === 0 && <p className="text-[13px] text-[var(--color-ink-500)]">Neue Notiz für diese Schulwoche.</p>}
+        <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} maxLength={500} autoFocus aria-label="Text der Notiz" />
         {gone && (
           <p role="alert" className="flex items-start gap-2 text-[13px] text-[var(--color-danger)]">
             <CircleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
-            Diese Anmerkung wurde inzwischen gelöscht. Sie können Ihren Text als neue Anmerkung anlegen.
+            Diese Notiz wurde inzwischen gelöscht. Sie können Ihren Text als neue Notiz anlegen.
           </p>
         )}
         {selected && (
@@ -109,16 +114,22 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
             <div className="mt-1.5 flex gap-2">
               <select id="note-week-target" value={targetWeekStart} onChange={(event) => setTargetWeekStart(event.target.value)}
                 className="min-h-9 min-w-0 flex-1 rounded-[var(--radius-block)] border border-[var(--color-ink-300)] bg-[var(--color-paper-card)] px-2 text-[13px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-marine-800)]">
-                {allWeeks.map((item) => <option key={item.startDate} value={item.startDate}>SW {item.index.toString().padStart(2, '0')} · {item.startDate}</option>)}
+                {allWeeks.map((item) => <option key={item.startDate} value={item.startDate}>SW {item.index.toString().padStart(2, '0')} · {formatDayMonth(item.startDate)}</option>)}
               </select>
               <Button type="button" variant="outline" onClick={move} disabled={targetWeekStart === week.startDate}>Verschieben</Button>
             </div>
           </div>
         )}
         <DialogFooter>
-          {selected && <Button variant="ghost" onClick={() => { deleteAnnotation(selected.id); onClose(); }}>Löschen</Button>}
-          <Button variant="ghost" onClick={onClose}>Abbrechen</Button>
-          <Button onClick={save}>{gone ? 'Als neue Anmerkung anlegen' : 'Speichern'}</Button>
+          {guard.asking ? (
+            <DiscardPrompt onKeep={guard.keep} onDiscard={guard.discard} />
+          ) : (
+            <>
+              {selected && <Button variant="ghost" onClick={() => { deleteNoteWithUndo(selected); onClose(); }}>Löschen</Button>}
+              <Button variant="ghost" onClick={onClose}>Abbrechen</Button>
+              <Button onClick={save}>{gone ? 'Als neue Notiz anlegen' : 'Speichern'}</Button>
+            </>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

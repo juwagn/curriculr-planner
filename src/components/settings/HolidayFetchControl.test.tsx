@@ -49,6 +49,15 @@ describe('HolidayFetchControl', () => {
     expect(holidays.find((h: Holiday) => h.label === 'Herbstferien')).toBeTruthy();
   });
 
+  it('stellt bei 0 Treffern keine Ersetzen-Frage', async () => {
+    fetchMock.mockResolvedValue([]);
+    const onApply = setup();
+    await userEvent.click(screen.getByRole('button', { name: /abrufen/i }));
+    expect(await screen.findByRole('status')).toHaveTextContent(/keine Ferien und Feiertage gefunden/);
+    expect(screen.queryByRole('button', { name: /übernehmen/i })).toBeNull();
+    expect(onApply).not.toHaveBeenCalled();
+  });
+
   // NOTE: The fetch-failure path (fetchHolidays rejects → catch → error alert)
   // is verified at the unit level in holidays-api.test.ts ("throws on a non-ok
   // response"). It cannot be exercised through the rendered component here:
@@ -64,5 +73,24 @@ describe('HolidayFetchControl', () => {
     expect(screen.getByRole('button', { name: /abrufen/i })).toBeDisabled();
     expect(onApply).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('HolidayFetchControl: Übernehmen', () => {
+  it('behält inzwischen ergänzte Ferien und speichert das abgerufene Bundesland', async () => {
+    fetchMock.mockResolvedValue([
+      { id: 'a1', label: 'Herbstferien', start: '2026-10-12', end: '2026-10-24', type: 'ferien', source: 'api' }
+    ]);
+    const onApply = vi.fn();
+    const props = { stateCode: 'DE-NW', from: '2026-08-10', to: '2027-07-15', onApply };
+    const { rerender } = render(<HolidayFetchControl {...props} holidays={manual} />);
+    await userEvent.click(screen.getByRole('button', { name: /abrufen/i }));
+    await screen.findByText(/gefunden/i);
+    rerender(<HolidayFetchControl {...props} holidays={[...manual, { ...manual[0], id: 'm2', label: 'Brückentag' }]} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Bundesland' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Bayern' }));
+    await userEvent.click(screen.getByRole('button', { name: /übernehmen/i }));
+    expect(onApply.mock.calls[0][0].map((h: Holiday) => h.id)).toEqual(['m1', 'm2', 'a1']);
+    expect(onApply.mock.calls[0][1]).toBe('DE-NW');
   });
 });

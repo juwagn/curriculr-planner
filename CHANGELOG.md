@@ -74,6 +74,7 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 **WordPress**
 - Das Laden ersetzt keinen lokalen Stand mehr ohne Rückfrage, auch nicht beim Start.
+- Trifft ein neuer Stand ein, während die Einstellungen offen sind, zeigen sie sofort diesen Stand. Speichern macht ihn nicht mehr rückgängig.
 - Nach **Server-Stand laden** erscheint beim nächsten Senden nicht erneut der Konfliktdialog.
 - Die gewählte Sichtbarkeit bleibt nach einem Konflikt erhalten. Der Hinweis auf eine neuere Version erscheint wieder.
 - Meldungen unterscheiden abgelaufene Sitzung und fehlende Berechtigung. Nach einem Fehler bleibt das Veröffentlichen bedienbar.

@@ -20,6 +20,8 @@ interface PlannerState {
   savingState: SavingState;
   /** Why the plan is not saved. Stays until a save succeeds or another state is loaded. */
   saveProblem: SaveProblem | null;
+  /** Goes up whenever setDoc replaces the plan; forms that work on a copy start over then. */
+  loadCount: number;
 
   setDoc(doc: PlannerDocument | null): void;
   loadDoc(id: UUID): Promise<void>;
@@ -139,6 +141,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   doc: null,
   savingState: 'idle',
   saveProblem: null,
+  loadCount: 0,
 
   /** `doc` must be the state storage holds: loaded from it or just written to it. */
   setDoc(doc) {
@@ -153,7 +156,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
       }
     }
     markInSync(doc);
-    set({ doc, savingState: 'idle', saveProblem: null });
+    set({ doc, savingState: 'idle', saveProblem: null, loadCount: get().loadCount + 1 });
     useHistoryStore.getState().reset();
     lastAnnotationId = null;
     replacedCategories = new Map();

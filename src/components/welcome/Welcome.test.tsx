@@ -82,7 +82,7 @@ describe('Welcome', () => {
   it('WordPress source while logged out prompts to log in', () => {
     renderWelcome();
     fireEvent.click(screen.getByRole('button', { name: /WordPress/i }));
-    expect(screen.getByText(/anmelden/i)).toBeInTheDocument();
+    expect(screen.getByText(/mit IServ anmelden\.$/)).toBeInTheDocument();
   });
 
   it.each([[true, 1], [false, 0]])('ICS import: success message only if the plan was stored (%s)', async (stored, times) => {

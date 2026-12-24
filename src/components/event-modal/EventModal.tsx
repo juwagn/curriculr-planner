@@ -257,7 +257,7 @@ function EventForm({ doc, eventId, presetDate, draft }: FormProps) {
             <Field id={fieldId('start')} label="Startdatum" error={errors.start}>
               <DateInput id={fieldId('start')} value={form.start} onValueChange={handleStart} {...errorProps('start')} />
             </Field>
-            <Field id={fieldId('end')} label="Endedatum" error={errors.end}>
+            <Field id={fieldId('end')} label="Enddatum" error={errors.end}>
               <DateInput id={fieldId('end')} value={form.end} onValueChange={handleEnd} {...errorProps('end')} />
             </Field>
           </div>

@@ -6,7 +6,7 @@ import { testConnection, postProfileMap } from '@/lib/wp-sync';
 import { startIservLogin } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
 import { isSameServer, normalizeBaseUrl, normalizeSjKey, sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
-import { countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
+import { countEvents, countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -158,8 +158,9 @@ export function PublishTab() {
     // Refused: the store has told the user why.
     if (!doc || !addEvents(valid)) return;
     const outside = countOutsideSchoolyear(valid, doc.schoolyear);
-    const outsideText = outside === 0 ? '' : ` ${outside} davon ${outside === 1 ? 'liegt' : 'liegen'} außerhalb des Schuljahres.`;
-    const text = `${valid.length} ${valid.length === 1 ? 'Termin' : 'Termine'} importiert.${outsideText}${skipped}`;
+    const subject = valid.length === 1 ? 'Er liegt' : `${outside} davon ${outside === 1 ? 'liegt' : 'liegen'}`;
+    const outsideText = outside === 0 ? '' : ` ${subject} außerhalb des Schuljahres.`;
+    const text = `${countEvents(valid.length)} importiert.${outsideText}${skipped}`;
     if (outsideText || skipped) toast.warning(text);
     else toast.success(text);
   }
@@ -173,7 +174,7 @@ export function PublishTab() {
           WordPress-Verbindung
         </h3>
         <p className="text-[13px] text-[var(--color-ink-500)]">
-          Optional. Ohne Verbindung: Planner arbeitet lokal mit Export-Funktion.
+          Optional. Ohne Verbindung bleiben Ihre Pläne auf diesem Gerät. Exportieren können Sie sie trotzdem.
         </p>
         <label className="flex items-center gap-2 text-[14px]">
           <Checkbox
@@ -191,7 +192,7 @@ export function PublishTab() {
           />
         </div>
         <div className="space-y-3 border-t pt-4">
-          <p className="text-[13px] font-semibold">Anmeldung (IServ-SSO)</p>
+          <p className="text-[13px] font-semibold">Anmeldung mit IServ</p>
           {authStatus === 'authenticated' && claims ? (
             <div className="space-y-2">
               <p className="text-[13px]">
@@ -246,7 +247,7 @@ export function PublishTab() {
             ))
           ) : (
             <p className="text-[12px] text-[var(--color-ink-500)]">
-              Keine Gruppen definiert. Gruppen unter Inhalt → Gruppen hinzufügen.
+              Noch keine Gruppen vorhanden. Gruppen legen Sie unter Einstellungen → Gruppen an.
             </p>
           )}
           {(() => {
@@ -364,7 +365,7 @@ export function PublishTab() {
           Export
         </h3>
         <p className="text-[13px] text-[var(--color-ink-500)]">
-          Plan als Datei exportieren. Das Export-Menü oben rechts bietet dieselben Optionen.
+          Plan als Datei exportieren. Das Menü „Weitere Optionen“ oben rechts bietet dieselben Formate.
         </p>
         <div className="flex gap-2 flex-wrap">
           <Button variant="outline" onClick={() => { if (doc) exportIcs(doc); }} disabled={!doc}>
@@ -375,7 +376,7 @@ export function PublishTab() {
           </Button>
         </div>
         <p className="text-[12px] text-[var(--color-ink-500)]">
-          Keine IServ-SSO-Anbindung? Das „JSON-Backup" (Export-Menü oben rechts) herunterladen und
+          Keine Anmeldung mit IServ? Unter „Weitere Optionen“ oben rechts „JSON-Backup (.json)“ herunterladen und
           im WordPress-Backend unter Einstellungen → Schul-Terminplan → Schuljahre in der
           Karte des jeweiligen Schuljahres hochladen.
         </p>

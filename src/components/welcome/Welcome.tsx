@@ -15,6 +15,7 @@ import { useJsonImport } from './useJsonImport';
 import { WpPlanList } from './WpPlanList';
 import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
+import { countEvents } from '@/lib/publish-helpers';
 import { startIservLogin } from '@/lib/wp-auth-actions';
 import { logoutFromWp } from '@/stores/wp-session';
 import { toast } from 'sonner';
@@ -159,7 +160,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
                       <div className="min-w-0">
                         <div className="text-[14px] font-bold text-[var(--color-ink-900)] truncate">{d.name}</div>
                         <div className="text-[12px] text-[var(--color-ink-500)] tabular-nums">
-                          {d.eventCount} Termine · {new Date(d.lastSaved).toLocaleDateString('de-DE')}
+                          {countEvents(d.eventCount)} · {new Date(d.lastSaved).toLocaleDateString('de-DE')}
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -201,7 +202,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
                 </p>
                 {!authed && (
                   <p className="text-[13px] text-[var(--color-ink-500)]">
-                    Für WordPress-Pläne bitte links mit IServ einloggen.
+                    Für WordPress-Pläne bitte links mit IServ anmelden.
                   </p>
                 )}
                 {authed && <WpPlanList onLoaded={onEnterEditor} />}

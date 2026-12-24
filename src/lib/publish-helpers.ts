@@ -19,3 +19,5 @@ export function countOutsideSchoolyear(
 ): number {
   return events.filter((e) => e.end < firstSchoolDay || e.start > lastSchoolDay).length;
 }
+
+export const countEvents = (n: number): string => `${n} ${n === 1 ? 'Termin' : 'Termine'}`;

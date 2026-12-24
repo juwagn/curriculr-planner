@@ -15,9 +15,9 @@ export type WpAccess =
  * the address where the user logged in, and never after it expired. Ends a session that no longer fits.
  */
 export function wpAccess(config: WpSyncConfig): WpAccess {
-  const { token, claims, baseUrl } = useAuthStore.getState();
+  const { token, baseUrl, expiresAt } = useAuthStore.getState();
   if (!token) return { ok: false, message: NOT_LOGGED_IN };
-  if (!claims || isExpired(claims)) {
+  if (expiresAt === null || isExpired(expiresAt)) {
     useAuthStore.getState().logout();
     return { ok: false, message: SESSION_EXPIRED, reason: 'expired' };
   }
@@ -30,9 +30,9 @@ export function wpAccess(config: WpSyncConfig): WpAccess {
 
 /** Logs out here at once and tells WordPress at the address of the login. */
 export function logoutFromWp(): void {
-  const { token, claims, baseUrl, logout } = useAuthStore.getState();
+  const { token, baseUrl, expiresAt, logout } = useAuthStore.getState();
   logout();
-  if (token && baseUrl && claims && !isExpired(claims)) void iservLogout(baseUrl, token);
+  if (token && baseUrl && expiresAt !== null && !isExpired(expiresAt)) void iservLogout(baseUrl, token);
 }
 
 /** Logs out, with a message, if the settings now name another WordPress than the login. */

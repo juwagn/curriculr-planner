@@ -108,7 +108,7 @@ describe('EventModal Labels', () => {
   it('Felder sind per Label auffindbar', () => {
     setup();
     expect(screen.getByLabelText('Startdatum')).toBeInTheDocument();
-    expect(screen.getByLabelText('Endedatum')).toBeInTheDocument();
+    expect(screen.getByLabelText('Enddatum')).toBeInTheDocument();
     expect(screen.getByLabelText('Bemerkung')).toBeInTheDocument();
     expect(screen.getByLabelText('Kategorie')).toBeInTheDocument();
   });
@@ -162,13 +162,13 @@ describe('EventModal Formular', () => {
 
   it('prüft das Ergebnis gegen den aktuellen Termin und zeigt dessen Werte', async () => {
     edit();
-    date('Endedatum', '2026-09-28');
+    date('Enddatum', '2026-09-28');
     elsewhere({ start: '2026-10-05', end: '2026-10-09' });
     await save();
     expect(doc().events[0]).toMatchObject({ start: '2026-10-05', end: '2026-10-09' });
     expect(screen.getByLabelText('Startdatum')).toHaveValue('2026-10-05');
-    expect(screen.getByLabelText('Endedatum')).toHaveAccessibleDescription(/vor dem Startdatum/);
-    date('Endedatum', '2026-10-12');
+    expect(screen.getByLabelText('Enddatum')).toHaveAccessibleDescription(/vor dem Startdatum/);
+    date('Enddatum', '2026-10-12');
     await save();
     expect(doc().events[0]).toMatchObject({ start: '2026-10-05', end: '2026-10-12' });
   });
@@ -176,26 +176,26 @@ describe('EventModal Formular', () => {
   it('Ende folgt dem Startdatum, auch über Zwischenwerte beim Tippen', () => {
     edit();
     for (const v of ['', '0002-10-05', '0202-10-05', '2026-10-05']) date('Startdatum', v);
-    expect(screen.getByLabelText('Endedatum')).toHaveValue('2026-10-09');
+    expect(screen.getByLabelText('Enddatum')).toHaveValue('2026-10-09');
   });
 
   it('behält ein zuvor eingetragenes früheres Ende', () => {
     edit();
-    date('Endedatum', '2026-09-10');
+    date('Enddatum', '2026-09-10');
     date('Startdatum', '2026-09-08');
-    expect(screen.getByLabelText('Endedatum')).toHaveValue('2026-09-10');
+    expect(screen.getByLabelText('Enddatum')).toHaveValue('2026-09-10');
   });
 
   it('meldet Fehler am Feld und setzt den Fokus dorthin', async () => {
     edit();
-    date('Endedatum', '0026-09-25');
+    date('Enddatum', '0026-09-25');
     await save();
-    const end = screen.getByLabelText('Endedatum');
+    const end = screen.getByLabelText('Enddatum');
     expect(end).toHaveAttribute('aria-invalid', 'true');
-    expect(end).toHaveAccessibleDescription('Endedatum: Bitte ein Jahr zwischen 2000 und 2100 angeben.');
+    expect(end).toHaveAccessibleDescription('Enddatum: Bitte ein Jahr zwischen 2000 und 2100 angeben.');
     expect(end).toHaveFocus();
     expect(doc().events[0].end).toBe('2026-09-25');
-    date('Endedatum', '2026-09-25');
+    date('Enddatum', '2026-09-25');
     expect(end).not.toHaveAttribute('aria-invalid');
   });
 

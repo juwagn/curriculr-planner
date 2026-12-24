@@ -20,7 +20,7 @@ function decodeHashValue(value: string): string {
 export function restoreSession(): void {
   const session = loadSession();
   if (!session) return;
-  useAuthStore.getState().setToken(session.token, session.claims, session.baseUrl);
+  useAuthStore.getState().resume(session);
   endSessionIfMoved(loadWpConfig().baseUrl);
 }
 

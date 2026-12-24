@@ -56,7 +56,6 @@ interface WpSyncStore {
   /** Changes one existing link and leaves everything else as it is now. */
   patchLink(docId: UUID, patch: Partial<WpPlanLink>): void;
   removeLink(docId: UUID): void;
-  linkFor(docId: UUID): WpPlanLink | undefined;
   send(doc: PlannerDocument, action?: StageAction): Promise<SendResult>;
   keepLocal(doc: PlannerDocument): Promise<SendResult>;
   clearConflict(): void;
@@ -313,8 +312,6 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
         missing: missing?.docId === docId ? null : missing,
       });
     },
-
-    linkFor(docId) { return get().config.links[docId]; },
 
     async send(doc, action) {
       const req = prepare(doc.schoolyear.id);

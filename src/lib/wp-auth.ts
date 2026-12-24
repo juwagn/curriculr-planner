@@ -30,8 +30,31 @@ export function isAppTokenClaims(v: unknown): v is AppTokenClaims {
   );
 }
 
-export function isExpired(claims: AppTokenClaims): boolean {
-  return claims.exp <= Date.now() / 1000;
+const MAX_LIFETIME_S = 12 * 60 * 60;
+
+const nowInSeconds = (): number => Date.now() / 1000;
+
+/** How long WordPress lets the token live, in seconds. 0 if the token does not say anything usable. */
+function lifetime({ iat, exp }: AppTokenClaims): number {
+  const seconds = exp - (iat ?? NaN);
+  return seconds > 0 ? Math.min(seconds, MAX_LIFETIME_S) : 0;
+}
+
+/**
+ * End of a login that is made now, by the clock of this computer. That clock may be wrong, so it is
+ * never compared with `exp`, which follows the clock of WordPress. WordPress has the last word (401).
+ */
+export function localExpiry(claims: AppTokenClaims): number {
+  return nowInSeconds() + lifetime(claims);
+}
+
+export function isExpired(expiresAt: number): boolean {
+  return !(expiresAt > nowInSeconds());
+}
+
+/** False for a stored end that no login could have: stored wrongly, or the clock was set back far. */
+export function isPlausibleExpiry(expiresAt: unknown): expiresAt is number {
+  return typeof expiresAt === 'number' && !isExpired(expiresAt) && expiresAt <= nowInSeconds() + MAX_LIFETIME_S;
 }
 
 function decodeJwtClaims(jwt: string): AppTokenClaims | null {
@@ -42,7 +65,7 @@ function decodeJwtClaims(jwt: string): AppTokenClaims | null {
     // atob yields one character per byte; the content is UTF-8.
     const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
     const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
-    return isAppTokenClaims(parsed) ? parsed : null;
+    return isAppTokenClaims(parsed) && lifetime(parsed) > 0 ? parsed : null;
   } catch {
     return null;
   }

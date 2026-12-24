@@ -46,11 +46,11 @@ export function validateEvent(e: PlanEvent, categoryIds: string[]): EventErrors 
   const errors: EventErrors = {};
   if (!e.title.trim()) errors.title = 'Bitte einen Titel eingeben.';
   const start = dateProblem(e.start, 'Startdatum');
-  const end = dateProblem(e.end, 'Endedatum');
+  const end = dateProblem(e.end, 'Enddatum');
   if (start) errors.start = start;
   if (end) errors.end = end;
   if (!start && !end) {
-    if (e.end < e.start) errors.end = 'Das Endedatum liegt vor dem Startdatum.';
+    if (e.end < e.start) errors.end = 'Das Enddatum liegt vor dem Startdatum.';
     else if (differenceInCalendarDays(parseISO(e.end), parseISO(e.start)) >= MAX_EVENT_DAYS) {
       errors.end = `Ein Termin kann höchstens ${MAX_EVENT_DAYS} Tage dauern.`;
     }
@@ -146,7 +146,7 @@ const FIELD: Record<string, string> = {
   name: 'Name',
   title: 'Titel',
   start: 'Startdatum',
-  end: 'Endedatum',
+  end: 'Enddatum',
   startTime: 'Startzeit',
   endTime: 'Endzeit',
   categoryId: 'Kategorie',
@@ -159,7 +159,7 @@ const FIELD: Record<string, string> = {
   text: 'Text'
 };
 
-/** Short German place name for a schema issue path, e.g. `Termin 4, Feld „Endedatum“`. */
+/** Short German place name for a schema issue path, e.g. `Termin 4, Feld „Enddatum“`. */
 export function describePath(path: readonly PropertyKey[]): string {
   const parts: string[] = [];
   let field = '';

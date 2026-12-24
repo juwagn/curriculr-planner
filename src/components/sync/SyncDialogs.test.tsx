@@ -26,7 +26,7 @@ beforeEach(() => {
   localStorage.clear();
   usePlannerStore.getState().setDoc(null);
   useWpSyncStore.setState({ syncState: 'idle', message: '', conflict: null, pendingPull: null, missing: null });
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://wp.test' });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, expiresAt: 9999999999, baseUrl: 'https://wp.test' });
   sync().setConfig({ enabled: true, baseUrl: 'https://wp.test', links: {} });
 });
 

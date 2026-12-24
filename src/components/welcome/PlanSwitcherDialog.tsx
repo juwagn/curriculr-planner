@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import type { DocSummary } from '@/lib/storage';
 import { useLocalPlans } from '@/hooks/useLocalPlans';
 import { usePlannerStore } from '@/stores/planner';
+import { countEvents } from '@/lib/publish-helpers';
 import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { startIservLogin } from '@/lib/wp-auth-actions';
@@ -105,7 +106,7 @@ function PlanSwitcher({ onClose, onCreateNew, onOpenDoc, onImportJson }: Omit<Pr
                     )}
                   </div>
                   <div className="text-[12px] text-[var(--color-ink-500)] tabular-nums">
-                    {d.eventCount} Termine · {new Date(d.lastSaved).toLocaleString('de-DE')}
+                    {countEvents(d.eventCount)} · {new Date(d.lastSaved).toLocaleString('de-DE')}
                   </div>
                 </div>
 

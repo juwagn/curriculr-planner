@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { toast } from 'sonner';
 import { VERIFIER_KEY, challengeFor } from './login-binding';
+import { saveWpConfig } from './wp-sync-config';
 import { iservLoginUrl, iservLogout, startIservLogin } from './wp-auth-actions';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
@@ -8,6 +9,7 @@ vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
+  saveWpConfig({ enabled: true, baseUrl: 'https://schule.example', links: {} });
   vi.clearAllMocks();
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -33,7 +35,7 @@ describe('startIservLogin', () => {
     expect(url.origin + url.pathname).toBe('https://schule.example/wp-json/curriculr/v1/auth/login');
     expect(url.searchParams.get('challenge')).toBe(await challengeFor(verifier));
     expect(url.href).not.toContain(verifier);
-    expect(localStorage.length).toBe(0);
+    expect(JSON.stringify({ ...localStorage })).not.toContain(verifier);
     for (const log of logs) {
       expect(log).not.toHaveBeenCalled();
       log.mockRestore();
@@ -70,6 +72,17 @@ describe('startIservLogin: address', () => {
       expect(sessionStorage.length).toBe(0);
       expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('https://'));
     });
+});
+
+describe('startIservLogin: address that could not be stored', () => {
+  it('does not start, because the way back would fail, and says why', async () => {
+    saveWpConfig({ enabled: true, baseUrl: 'https://alt.example', links: {} });
+    const assign = vi.fn();
+    await startIservLogin('https://schule.example', { assign });
+    expect(assign).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/nicht gespeichert.*Speicher.*voll/));
+  });
 });
 
 describe('iservLogout', () => {

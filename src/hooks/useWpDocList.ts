@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { fetchDocList, type DocListItem } from '@/lib/wp-sync';
 import { useAuthStore } from '@/stores/auth';
 import { endSessionIfExpired, wpAccess } from '@/stores/wp-session';
@@ -22,13 +23,17 @@ export function useWpDocList(active: boolean): WpDocList {
 
   useEffect(() => {
     if (!key || !token) return;
-    // Ending the session, if it no longer fits, also ends the need for a list.
     const access = wpAccess(useWpSyncStore.getState().config);
-    if (!access.ok) return;
+    // Without a session there is no list that could show the message.
+    if (!access.ok) {
+      toast.warning(access.message, { id: 'wp-session' });
+      return;
+    }
     let stopped = false;
     void fetchDocList(access.config, access.token).then(({ items, message, reason }) => {
       if (stopped) return;
       endSessionIfExpired(reason, token);
+      if (message && reason === 'expired') toast.warning(message, { id: 'wp-session' });
       const text = message ?? (items.length === 0 ? 'Keine Pläne auf WordPress.' : null);
       setResult({ key, list: { items, loading: false, message: text } });
     });

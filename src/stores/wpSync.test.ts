@@ -35,7 +35,7 @@ function setDocFn() { /* no-op */ }
 
 beforeEach(() => {
   useWpSyncStore.setState({ config: baseConfig, syncState: 'idle', message: '', conflict: null, pendingPull: null });
-  useAuthStore.setState({ token: 'tok123', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://example.com' });
+  useAuthStore.setState({ token: 'tok123', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, expiresAt: 9999999999, baseUrl: 'https://example.com' });
 });
 
 describe('pull()', () => {

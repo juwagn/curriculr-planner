@@ -15,15 +15,6 @@ export interface WpCalendarGroup {
   feedUrl: string | null;
 }
 
-/**
- * @deprecated Use WpCalendarGroup instead.
- * Kept for backward-compat until WordpressTab is updated in Task 6.
- */
-export interface CalendarMapping {
-  group: string | null;
-  profileId: string;
-}
-
 export interface WpPlanLink {
   schoolyearKey: string;
   schoolyearLabel: string;
@@ -38,14 +29,6 @@ export interface WpPlanLink {
   lastPushedAt?: string;
   /** meta.lastSaved of the doc at the last successful push/pull; differs → local unsent changes. */
   syncedLastSaved?: string;
-  /**
-   * @deprecated Remove after WordpressTab is updated in Task 6.
-   */
-  wpProfileId?: string;
-  /**
-   * @deprecated Remove after WordpressTab is updated in Task 6.
-   */
-  calendarMappings?: CalendarMapping[];
 }
 
 export interface WpSyncConfig {
@@ -115,20 +98,6 @@ export function parseProvisionedCalendars(raw: unknown, baseUrl: string): WpCale
   return cals.length > 0 ? cals : undefined;
 }
 
-function parseCalendarMappings(raw: unknown): CalendarMapping[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const parsed = raw
-    .filter((m): m is Record<string, unknown> => m !== null && typeof m === 'object')
-    .map((m): CalendarMapping | null => {
-      const pid = typeof m.profileId === 'string' ? m.profileId : '';
-      if (!pid) return null;
-      const group = typeof m.group === 'string' ? m.group : null;
-      return { profileId: pid, group };
-    })
-    .filter((m): m is CalendarMapping => m !== null);
-  return parsed.length > 0 ? parsed : undefined;
-}
-
 function parseLink(v: unknown, baseUrl: string): WpPlanLink | null {
   if (!v || typeof v !== 'object') return null;
   const l = v as Record<string, unknown>;
@@ -136,8 +105,6 @@ function parseLink(v: unknown, baseUrl: string): WpPlanLink | null {
   const feedUrl = ownUrl(l.feedUrl, baseUrl);
   const calendarGroups = parseCalendarGroups(l.calendarGroups);
   const provisionedCalendars = parseProvisionedCalendars(l.provisionedCalendars, baseUrl);
-  const calendarMappings = parseCalendarMappings(l.calendarMappings);
-  const wpProfileId = typeof l.wpProfileId === 'string' ? l.wpProfileId : undefined;
   const lastPushedAt = typeof l.lastPushedAt === 'string' ? l.lastPushedAt : undefined;
   const syncedLastSaved = typeof l.syncedLastSaved === 'string' ? l.syncedLastSaved : undefined;
   return {
@@ -150,8 +117,6 @@ function parseLink(v: unknown, baseUrl: string): WpPlanLink | null {
     ...(provisionedCalendars ? { provisionedCalendars } : {}),
     ...(lastPushedAt         ? { lastPushedAt }         : {}),
     ...(syncedLastSaved      ? { syncedLastSaved }      : {}),
-    ...(calendarMappings     ? { calendarMappings }     : {}),
-    ...(wpProfileId          ? { wpProfileId }          : {}),
   };
 }
 

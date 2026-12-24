@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import { toast } from 'sonner';
 import { usePresence } from '@/hooks/usePresence';
@@ -72,7 +72,7 @@ describe('the token belongs to the address of the login', () => {
   });
 
   it('an expired token is not sent, the session ends', async () => {
-    useAuthStore.setState({ claims: claims({ exp: 1 }) });
+    useAuthStore.setState({ expiresAt: 1 });
     await requestEverything();
     expect(fetchMock).not.toHaveBeenCalled();
     expect(auth().status).toBe('unauthenticated');
@@ -111,17 +111,65 @@ describe('logoutFromWp', () => {
 
 describe('loadSession', () => {
   const KEY = 'curriculr-auth-session';
-  it('returns what was stored', () => expect(loadSession()).toEqual({ token: 'tok', claims: claims(), baseUrl: HOME }));
+  const SOON = () => Date.now() / 1000 + 600;
+  it('returns what was stored', () => expect(loadSession()).toEqual({ token: 'tok', claims: claims(), baseUrl: HOME, expiresAt: auth().expiresAt }));
 
   it.each([
-    ['no address', { token: 'tok', claims: claims() }],
-    ['expired', { token: 'tok', claims: claims({ exp: 1 }), baseUrl: HOME }],
-    ['claims without expiry', { token: 'tok', claims: { ...claims(), exp: undefined }, baseUrl: HOME }],
-    ['groups that are no list', { token: 'tok', claims: { ...claims(), groups: 'x' }, baseUrl: HOME }],
+    ['no address', { token: 'tok', claims: claims(), expiresAt: SOON() }],
+    ['expired', { token: 'tok', claims: claims(), baseUrl: HOME, expiresAt: 1 }],
+    ['claims without expiry', { token: 'tok', claims: { ...claims(), exp: undefined }, baseUrl: HOME, expiresAt: SOON() }],
+    ['groups that are no list', { token: 'tok', claims: { ...claims(), groups: 'x' }, baseUrl: HOME, expiresAt: SOON() }],
+    ['no local expiry', { token: 'tok', claims: claims(), baseUrl: HOME }],
+    ['an expiry years ahead', { token: 'tok', claims: claims(), baseUrl: HOME, expiresAt: 9999999999 }],
     ['not an object', 7],
   ])('drops a stored session: %s', (_, stored) => {
     sessionStorage.setItem(KEY, JSON.stringify(stored));
     expect(loadSession()).toBeNull();
     expect(sessionStorage.getItem(KEY)).toBeNull();
+  });
+});
+
+describe('the clock of this computer', () => {
+  const SERVER = 1_800_000_000;
+  const HOUR = 3600;
+  const issued = claims({ iat: SERVER, exp: SERVER + 1800 });
+  const setClock = (seconds: number) => vi.setSystemTime(seconds * 1000);
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it.each([['an hour ahead', HOUR], ['right', 0], ['an hour behind', -HOUR]])('may be %s: the login lasts as long as WordPress allows', (_, offset) => {
+    setClock(SERVER + offset);
+    auth().setToken('tok', issued, HOME);
+    expect(wpAccess(config(HOME)).ok).toBe(true);
+    setClock(SERVER + offset + 1700);
+    expect(loadSession()?.token).toBe('tok');
+    expect(wpAccess(config(HOME)).ok).toBe(true);
+    setClock(SERVER + offset + 1801);
+    expect(wpAccess(config(HOME))).toMatchObject({ ok: false, reason: 'expired' });
+  });
+
+  it('limits an absurdly long validity to twelve hours', () => {
+    setClock(SERVER);
+    auth().setToken('tok', claims({ iat: 1, exp: 9999999999 }), HOME);
+    expect(auth().expiresAt).toBe(SERVER + 12 * HOUR);
+  });
+
+  it.each([[{ exp: SERVER - 1 }], [{ exp: NaN }], [{ iat: undefined }]])('gives a login without usable validity no time: %j', (over) => {
+    setClock(SERVER);
+    auth().setToken('tok', { ...issued, ...over }, HOME);
+    expect(wpAccess(config(HOME)).ok).toBe(false);
+  });
+});
+
+describe('plan list', () => {
+  it.each<[string, () => void]>([
+    ['the time is over', () => useAuthStore.setState({ expiresAt: 1 })],
+    ['WordPress says so', () => fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({}) })],
+  ])('says that the session has expired: %s', async (_, prepare) => {
+    prepare();
+    renderHook(() => useWpDocList(true));
+    await act(async () => {});
+    expect(auth().token).toBeNull();
+    expect(toast.warning).toHaveBeenCalledWith(expect.stringMatching(/Sitzung ist abgelaufen/), { id: 'wp-session' });
   });
 });

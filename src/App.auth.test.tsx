@@ -98,7 +98,7 @@ describe('return from IServ login', () => {
   it.each(['Bitte rufen Sie 0800 an', 'constructor', '%'])('never shows unknown text from the address: %s', async (text) => {
     await startLogin();
     renderReturn('#auth_error=' + encodeURIComponent(text));
-    expect(await screen.findByText('Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.')).toBeInTheDocument();
+    expect(await screen.findByText(/^Anmeldung fehlgeschlagen\. .*genau.*mit oder ohne „www\.“/)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(text);
   });
 
@@ -143,7 +143,7 @@ describe('return from IServ login', () => {
   });
 
   it('after a reload, a session of another address is ended there and not used here', async () => {
-    sessionStorage.setItem('curriculr-auth-session', JSON.stringify({ token: makeJwt('old'), claims: claims('old'), baseUrl: 'https://alt.test' }));
+    sessionStorage.setItem('curriculr-auth-session', JSON.stringify({ token: makeJwt('old'), claims: claims('old'), baseUrl: 'https://alt.test', expiresAt: Date.now() / 1000 + 600 }));
     renderReturn('');
     expect(await screen.findByText('Startseite')).toBeInTheDocument();
     expect(useAuthStore.getState().token).toBeNull();

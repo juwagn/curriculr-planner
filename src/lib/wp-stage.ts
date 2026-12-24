@@ -22,7 +22,7 @@ export const PUBLISH_NOTICE = {
   points: [
     'Alle Berechtigten sehen im Planer jeden gesendeten Stand.',
     'Wer einen Kalender-Link hat, erhält die gesendeten Termine.',
-    'Ist das Schuljahr in WordPress aktiv, kann der Plan auf der Schulwebsite erscheinen.',
+    'Der Plan kann auf der Schulwebsite erscheinen.',
     'Notizen und Orte werden mitgesendet.',
   ],
 };

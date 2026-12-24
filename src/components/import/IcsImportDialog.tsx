@@ -3,6 +3,7 @@ import { TriangleAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { countEvents } from '@/lib/publish-helpers';
 import { mapToEvents, shiftToSchoolyear, type ParsedEvent } from '@/lib/ics-import';
 import type { Category, PlanEvent, Schoolyear } from '@/types';
 
@@ -17,8 +18,6 @@ interface Props {
   onCancel(): void;
   onConfirm(events: PlanEvent[]): void;
 }
-
-const countEvents = (n: number) => `${n} ${n === 1 ? 'Termin' : 'Termine'}`;
 
 export function IcsImportDialog({ open, parsed, notices = [], categories, targetSchoolyear, onCancel, onConfirm }: Props) {
   const [shift, setShift] = useState(false);

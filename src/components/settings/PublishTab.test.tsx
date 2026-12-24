@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   usePlannerStore.setState({ doc: structuredClone(doc) });
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://wp.test' });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, expiresAt: 9999999999, baseUrl: 'https://wp.test' });
   store().setConfig({ enabled: true, baseUrl: 'https://wp.test', links: { [id]: link } });
 });
 
@@ -39,6 +39,13 @@ describe('PublishTab: ICS import', () => {
     await userEvent.click(await screen.findByRole('button', { name: '2 Termine übernehmen' }));
     expect(usePlannerStore.getState().doc?.events).toHaveLength(2);
     expect(toast.warning).toHaveBeenCalledWith('2 Termine importiert. 1 davon liegt außerhalb des Schuljahres.');
+  });
+
+  it('a single event outside the school year', async () => {
+    const { container } = render(<PublishTab />);
+    await uploadIcs(container, ics(event('20250106', 'Alt')));
+    await userEvent.click(await screen.findByRole('button', { name: '1 Termin übernehmen' }));
+    expect(toast.warning).toHaveBeenCalledWith('1 Termin importiert. Er liegt außerhalb des Schuljahres.');
   });
 
   it('does not claim success if the plan refused the events', async () => {

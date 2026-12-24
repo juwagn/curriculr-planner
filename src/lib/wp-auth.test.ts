@@ -95,6 +95,11 @@ describe('exchangeToken: names, address and time limit', () => {
     expect(result?.claims.groups).toEqual(['Schülerrat']);
   });
 
+  it('refuses a token that expires before it was issued', async () => {
+    const f = (async () => fakeRes(200, { token: makeJwt({ ...fakeClaims, iat: 2000, exp: 1000 }) })) as unknown as typeof fetch;
+    expect(await exchangeToken('https://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();
+  });
+
   it('never sends code and verifier without https', async () => {
     const f = vi.fn();
     expect(await exchangeToken('http://wp.test', 'CODE', 'VERIFIER', f)).toBeNull();

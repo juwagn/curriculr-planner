@@ -57,7 +57,7 @@ export const PlanEventSchema = z
     path: ['startTime']
   })
   .refine((e) => e.end >= e.start, {
-    message: 'Endedatum muss >= Startdatum sein',
+    message: 'Enddatum muss >= Startdatum sein',
     path: ['end']
   });
 

@@ -1,4 +1,8 @@
-export const LOGIN_FAILED = 'Anmeldung fehlgeschlagen. Bitte versuchen Sie es erneut.';
+export const LOGIN_FAILED =
+  'Anmeldung fehlgeschlagen. Bitte prüfen Sie, ob die WordPress-Adresse genau stimmt (mit oder ohne „www.“), und versuchen Sie es erneut.';
+export const ADDRESS_NOT_STORED =
+  'Anmeldung nicht möglich. Die WordPress-Adresse ist in diesem Browser nicht gespeichert, vermutlich ist der Speicher voll. ' +
+  'Bitte löschen Sie nicht mehr benötigte Pläne und tragen Sie die Adresse erneut ein.';
 export const LOGIN_MOVED = 'Die WordPress-Adresse hat sich geändert. Bitte melden Sie sich erneut an.';
 
 const INCOMPLETE = 'Die Anmeldung bei IServ konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.';

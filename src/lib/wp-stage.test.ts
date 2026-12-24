@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextStage, availableActions, stageChoices, stageToSend, STAGE_DESCRIPTION, STAGE_LABELS } from './wp-stage';
+import { nextStage, availableActions, stageChoices, stageToSend, PUBLISH_NOTICE, STAGE_DESCRIPTION, STAGE_LABELS } from './wp-stage';
 
 describe('wp-stage', () => {
   it('labels all three stages in German', () => {
@@ -53,4 +53,8 @@ describe('texts', () => {
   it('no stage promises who can see the plan', () => {
     expect(Object.values(STAGE_DESCRIPTION).join(' ')).not.toMatch(/sichtbar|sieht|erscheint|nur für/i);
   });
+});
+
+it('says without condition that a sent plan can appear on the website', () => {
+  expect(PUBLISH_NOTICE.points).toContain('Der Plan kann auf der Schulwebsite erscheinen.');
 });

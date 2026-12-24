@@ -1,7 +1,9 @@
 import { toast } from 'sonner';
 import { createLoginChallenge, rememberLoginAddress } from './login-binding';
-import { apiBase, normalizeBaseUrl, WP_TIMEOUT_MS } from './wp-address';
+import { ADDRESS_NOT_STORED } from './login-messages';
+import { apiBase, isSameServer, normalizeBaseUrl, WP_TIMEOUT_MS } from './wp-address';
 import { BAD_URL } from './wp-messages';
+import { loadWpConfig } from './wp-sync-config';
 
 type FetchLike = typeof fetch;
 
@@ -22,6 +24,11 @@ export async function startIservLogin(
     apiBase(baseUrl);
   } catch {
     toast.error(BAD_URL);
+    return;
+  }
+  // The login leaves this page. What was not stored is gone afterwards, and the login could not finish.
+  if (!isSameServer(loadWpConfig().baseUrl, baseUrl)) {
+    toast.error(ADDRESS_NOT_STORED);
     return;
   }
   const challenge = await createLoginChallenge();

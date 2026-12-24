@@ -5,6 +5,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { storage } from '@/lib/storage';
 import type { PlannerDocument } from '@/types';
 
+/** A year's plan has a few hundred KB; reading a huge file would freeze the tab. */
+const MAX_MB = 10;
+
 /**
  * Reads a JSON backup and asks before it replaces a plan on this device. `pickFile` opens the
  * file picker; `importUi` (hidden input and question) has to be rendered once.
@@ -14,6 +17,10 @@ export function useJsonImport(onImport: (doc: PlannerDocument) => void): { pickF
   const [pending, setPending] = useState<PlannerDocument | null>(null);
 
   const handleFile = async (file: File) => {
+    if (file.size > MAX_MB * 1024 * 1024) {
+      toast.error(`Import fehlgeschlagen: Die Datei ist zu groß (höchstens ${MAX_MB} MB). Bitte wählen Sie ein JSON-Backup dieses Planers.`);
+      return;
+    }
     try {
       const doc = await storage.importJson(await file.text());
       // Also for a stored plan that cannot be read: its data would be gone.

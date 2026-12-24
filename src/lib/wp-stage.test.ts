@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextStage, availableActions, STAGE_LABELS } from './wp-stage';
+import { nextStage, availableActions, stageToSend, STAGE_LABELS } from './wp-stage';
 
 describe('wp-stage', () => {
   it('labels all three stages in German', () => {
@@ -20,5 +20,18 @@ describe('wp-stage', () => {
     expect(availableActions('entwurf')).toEqual(['freigeben']);
     expect(availableActions('genehmigt')).toEqual(['oeffentlich-schalten']);
     expect(availableActions('oeffentlich')).toEqual([]);
+  });
+});
+
+describe('stageToSend', () => {
+  it('keeps the stage without an action', () => {
+    expect(stageToSend('genehmigt')).toBe('genehmigt');
+  });
+  it('raises the stage to what was chosen, even if WordPress went back a step', () => {
+    expect(stageToSend('entwurf', 'freigeben')).toBe('genehmigt');
+    expect(stageToSend('entwurf', 'oeffentlich-schalten')).toBe('oeffentlich');
+  });
+  it('never lowers the stage someone else raised meanwhile', () => {
+    expect(stageToSend('oeffentlich', 'freigeben')).toBe('oeffentlich');
   });
 });

@@ -1,20 +1,18 @@
 import { useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
 import { usePlannerStore } from '@/stores/planner';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { useAuthStore } from '@/stores/auth';
+import { endSessionIfExpired } from '@/stores/wp-session';
 import { useUiStore } from '@/stores/ui';
 import { startIservLogin } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
 import { fetchLatestRevision, type LatestRevision } from '@/lib/wp-sync';
 import { relativeTime } from '@/hooks/usePresence';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+import { FORBIDDEN, SESSION_EXPIRED } from '@/lib/wp-messages';
 import { PublishDialog } from './PublishDialog';
 
 const STAGE_COLOR: Record<WpStage, string> = {
@@ -42,22 +40,9 @@ function formatPushedAt(iso: string): string {
 
 export function StatusBar() {
   const doc          = usePlannerStore((s) => s.doc);
-  const setDoc       = usePlannerStore((s) => s.setDoc);
   const openSettings = useUiStore((s) => s.openSettings);
 
-  const { config, conflict, pendingPull, clearConflict, acceptServer, confirmPull, cancelPull, keepLocal } =
-    useWpSyncStore(
-      useShallow((s) => ({
-        config:        s.config,
-        conflict:      s.conflict,
-        pendingPull:   s.pendingPull,
-        clearConflict: s.clearConflict,
-        acceptServer:  s.acceptServer,
-        confirmPull:   s.confirmPull,
-        cancelPull:    s.cancelPull,
-        keepLocal:     s.keepLocal,
-      }))
-    );
+  const config       = useWpSyncStore((s) => s.config);
 
   const authStatus = useAuthStore((s) => s.status);
   const authClaims = useAuthStore((s) => s.claims);
@@ -78,10 +63,18 @@ export function StatusBar() {
   async function handlePillOpenChange(open: boolean) {
     setPillOpen(open);
     if (!open || !link || !token) return;
+    setLatest(null);
     setLatestLoading(true);
     const rev = await fetchLatestRevision(config, link.schoolyearKey, token);
     setLatestLoading(false);
-    setLatest(rev === 'unauthorized' ? null : rev);
+    if (rev === 'unauthorized') {
+      endSessionIfExpired('expired', token);
+      toast.warning(SESSION_EXPIRED, { id: 'wp-session' });
+    } else if (rev === 'forbidden') {
+      toast.warning(FORBIDDEN, { id: 'wp-forbidden' });
+    } else {
+      setLatest(rev);
+    }
   }
 
   const latestRel = latest ? relativeTime(latest.savedAt) : '';
@@ -182,65 +175,6 @@ export function StatusBar() {
 
       <PublishDialog open={publishOpen} onClose={() => setPublishOpen(false)} />
 
-      {/* Downgrade-Warnung */}
-      <Dialog open={!!pendingPull} onOpenChange={(o) => { if (!o) cancelPull(); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Ältere Version laden?</DialogTitle>
-          </DialogHeader>
-          <p className="text-[14px] text-[var(--color-ink-500)]">
-            WordPress hat Version {pendingPull?.version}, aber hier ist bereits Version{' '}
-            {pendingPull?.knownVersion} bekannt. Ihr aktueller lokaler Stand wird überschrieben.
-          </p>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => cancelPull()}>Abbrechen</Button>
-            <Button onClick={() => { void confirmPull(setDoc)
-                .then((ok) => (ok ? toast.success('Stand von WordPress geladen.') : toast.error('Server-Stand konnte nicht übernommen werden.')))
-                .catch(() => toast.error('Server-Stand konnte nicht übernommen werden.')); }}>
-              Trotzdem laden
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Konflikt (409) */}
-      <Dialog open={!!conflict} onOpenChange={(o) => { if (!o) clearConflict(); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>WordPress hat eine neuere Version</DialogTitle>
-          </DialogHeader>
-          <p className="text-[14px] text-[var(--color-ink-500)]">
-            Auf WordPress liegt bereits eine neuere Fassung (Version {conflict?.serverVersion}).
-            {conflict?.authorName && (
-              <> Gespeichert von{' '}
-                <strong className="font-semibold text-[var(--color-ink-900)]">{conflict.authorName}</strong>.
-              </>
-            )}{' '}Was möchten Sie tun?
-          </p>
-          <DialogFooter className="gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                void acceptServer(setDoc)
-                  .then((ok) => (ok ? toast.success('Server-Stand geladen.') : toast.error('Server-Stand konnte nicht übernommen werden.')))
-                  .catch(() => toast.error('Server-Stand konnte nicht übernommen werden.'));
-              }}
-            >
-              Server-Stand laden
-            </Button>
-            <Button
-              onClick={() => {
-                void keepLocal(doc).then((r) => {
-                  if (r === 'synced') toast.success('Ihr Stand wurde gesendet.');
-                  else toast.error(useWpSyncStore.getState().message || 'Fehler beim Senden.');
-                });
-              }}
-            >
-              Meinen Stand behalten
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   );
 }

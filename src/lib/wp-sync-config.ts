@@ -1,7 +1,7 @@
 import type { UUID } from '@/types';
 import type { WpStage } from './wp-stage';
 
-const KEY = 'curriculr-planner:wp-sync';
+export const WP_CONFIG_KEY = 'curriculr-planner:wp-sync';
 
 const VALID_STAGES = new Set<string>(['entwurf', 'genehmigt', 'oeffentlich']);
 
@@ -134,7 +134,7 @@ function parseLink(v: unknown): WpPlanLink | null {
 
 export function loadWpConfig(): WpSyncConfig {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(WP_CONFIG_KEY);
     if (!raw) return structuredClone(EMPTY_CONFIG);
     const p = JSON.parse(raw);
     const rawLinks = p.links && typeof p.links === 'object' ? p.links : {};
@@ -150,5 +150,5 @@ export function loadWpConfig(): WpSyncConfig {
 }
 
 export function saveWpConfig(cfg: WpSyncConfig): void {
-  localStorage.setItem(KEY, JSON.stringify(cfg));
+  localStorage.setItem(WP_CONFIG_KEY, JSON.stringify(cfg));
 }

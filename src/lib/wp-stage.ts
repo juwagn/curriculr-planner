@@ -29,3 +29,16 @@ export function nextStage(stage: WpStage, action: StageAction): WpStage | null {
 export function availableActions(stage: WpStage): StageAction[] {
   return Object.keys(TRANSITIONS[stage] ?? {}) as StageAction[];
 }
+
+const ORDER: WpStage[] = ['entwurf', 'genehmigt', 'oeffentlich'];
+const ACTION_GOAL: Record<StageAction, WpStage> = {
+  'freigeben': 'genehmigt',
+  'oeffentlich-schalten': 'oeffentlich',
+};
+
+/** Stage to send for a chosen action. An action only ever raises the stage, whatever it is by now. */
+export function stageToSend(current: WpStage, action?: StageAction): WpStage {
+  if (!action) return current;
+  const goal = ACTION_GOAL[action];
+  return ORDER.indexOf(goal) > ORDER.indexOf(current) ? goal : current;
+}

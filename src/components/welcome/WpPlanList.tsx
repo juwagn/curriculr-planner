@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useWpDocList } from '@/hooks/useWpDocList';
@@ -19,13 +19,21 @@ export function WpPlanList({ onLoaded }: Props) {
   const setDoc = usePlannerStore((s) => s.setDoc);
   const [busy, setBusy] = useState(false);
 
+  // Whoever leaves the list no longer wants the plan that is still loading.
+  const running = useRef<AbortController | null>(null);
+  useEffect(() => () => running.current?.abort(), []);
+
   const load = async (item: DocListItem) => {
     setBusy(true);
-    const result = await loadFromWp(item.sj, item.name, setDoc);
+    const request = new AbortController();
+    running.current = request;
+    const result = await loadFromWp(item.sj, item.name, setDoc, request.signal);
     setBusy(false);
     if (result === 'loaded') {
       toast.success(`Plan „${item.name}“ von WordPress geladen`);
       onLoaded();
+    } else if (result === 'discarded' && !request.signal.aborted) {
+      toast.info(useWpSyncStore.getState().message);
     } else if (result === 'error') {
       toast.error(useWpSyncStore.getState().message || 'Laden fehlgeschlagen');
     }

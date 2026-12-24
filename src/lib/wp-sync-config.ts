@@ -55,6 +55,34 @@ export const EMPTY_CONFIG: WpSyncConfig = {
   enabled: false, baseUrl: '', links: {},
 };
 
+/** One spelling per address: no spaces, no trailing slash, scheme and host in lower case. */
+export function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '').replace(/^[a-z]+:\/\/[^/]*/i, (origin) => origin.toLowerCase());
+}
+
+export function normalizeSjKey(key: string): string {
+  return key.trim().toLowerCase();
+}
+
+export function isSameServer(a: string, b: string): boolean {
+  return normalizeBaseUrl(a) === normalizeBaseUrl(b);
+}
+
+/**
+ * Version, stage and feed addresses describe one place on WordPress. A link that points to another
+ * place must not keep them: a version that matches by chance would overwrite someone else's plan.
+ */
+export function resetMovedLinks(before: WpSyncConfig, after: WpSyncConfig): WpSyncConfig {
+  const sameServer = isSameServer(before.baseUrl, after.baseUrl);
+  const links = Object.entries(after.links).map(([id, link]): [UUID, WpPlanLink] => {
+    const old = before.links[id];
+    if (!old || (sameServer && normalizeSjKey(old.schoolyearKey) === normalizeSjKey(link.schoolyearKey))) return [id, link];
+    const { schoolyearKey, schoolyearLabel, calendarGroups } = link;
+    return [id, { schoolyearKey, schoolyearLabel, stage: 'entwurf', knownVersion: 0, ...(calendarGroups ? { calendarGroups } : {}) }];
+  });
+  return { ...after, links: Object.fromEntries(links) };
+}
+
 /**
  * Deterministic WP schoolyear key from the schoolyear label, e.g.
  * '2026/27' → 'sj_2026_27'. Every browser derives the same key for the same

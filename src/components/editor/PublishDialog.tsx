@@ -70,6 +70,9 @@ function PublishForm({ onClose }: { onClose(): void }) {
       onClose();
     } else if (result === 'conflict' || result === 'missing') {
       onClose(); // SyncDialogs asks how to go on
+    } else if (result === 'discarded') {
+      toast.info(useWpSyncStore.getState().message);
+      onClose();
     } else {
       toast.error(useWpSyncStore.getState().message || 'Senden fehlgeschlagen.');
       // Session expired: the login button is in the header behind this dialog.

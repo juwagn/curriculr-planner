@@ -2,9 +2,11 @@ import { create } from 'zustand';
 import { toast } from 'sonner';
 import type { PlannerDocument, UUID } from '@/types';
 import { stageToSend, type StageAction, type WpStage } from '@/lib/wp-stage';
-import { loadWpConfig, saveWpConfig, WP_CONFIG_KEY, type WpSyncConfig, type WpPlanLink } from '@/lib/wp-sync-config';
+import {
+  isSameServer, loadWpConfig, resetMovedLinks, saveWpConfig, WP_CONFIG_KEY, type WpSyncConfig, type WpPlanLink,
+} from '@/lib/wp-sync-config';
 import { pushDoc, fetchDoc } from '@/lib/wp-sync';
-import { NOT_LINKED, NOT_LOGGED_IN, PLAN_MISSING, type RefusalReason } from '@/lib/wp-messages';
+import { NOT_LINKED, NOT_LOGGED_IN, PLAN_MISSING, REQUEST_DROPPED, type RefusalReason } from '@/lib/wp-messages';
 import { useAuthStore } from '@/stores/auth';
 import { storage } from '@/lib/storage';
 import { flushPendingSave, hasUnsafeLocalState, usePlannerStore } from '@/stores/planner';
@@ -12,7 +14,8 @@ import { hasOtherTabState, isUnsent, readLocalCopy, type LocalCopy } from './wp-
 import { endSessionIfExpired } from './wp-session';
 
 export type WpSyncState = 'idle' | 'sending' | 'synced' | 'conflict' | 'error';
-export type SendResult = 'synced' | 'conflict' | 'missing' | 'error';
+/** 'discarded': login, address or the plan changed during the request; nothing was taken over. */
+export type SendResult = 'synced' | 'conflict' | 'missing' | 'discarded' | 'error';
 export type PullResult =
   'pulled' | 'up-to-date' | 'conflict' | 'discarded' | 'not-found' | 'error' | 'downgrade';
 
@@ -45,7 +48,10 @@ interface WpSyncStore {
   /** The linked plan was deleted on WordPress. */
   missing: { docId: UUID } | null;
 
-  /** Never throws: if the browser cannot store it, the settings apply until the page closes. */
+  /**
+   * Links that now point to another address or key start anew (see resetMovedLinks).
+   * Never throws: if the browser cannot store it, the settings apply until the page closes.
+   */
   setConfig(cfg: WpSyncConfig): void;
   /** Changes one existing link and leaves everything else as it is now. */
   patchLink(docId: UUID, patch: Partial<WpPlanLink>): void;
@@ -61,7 +67,7 @@ interface WpSyncStore {
   /** Creates the plan on WordPress again, as a draft. */
   recreate(doc: PlannerDocument): Promise<SendResult>;
   clearMissing(): void;
-  loadFromWp(sj: string, name: string, setDocFn: SetDoc): Promise<'loaded' | 'conflict' | 'error'>;
+  loadFromWp(sj: string, name: string, setDocFn: SetDoc, signal?: AbortSignal): Promise<'loaded' | 'conflict' | 'discarded' | 'error'>;
 }
 
 const SERVER_CHANGED = 'WordPress hat inzwischen einen anderen Stand. Bitte prüfen Sie Ihre Wahl erneut.';
@@ -94,11 +100,33 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     return null;
   };
 
+  /** False if the user logged out, logged in anew or changed the address since the request started. */
+  const isCurrent = ({ token, config }: Pick<Request, 'token' | 'config'>): boolean =>
+    useAuthStore.getState().token === token && isSameServer(get().config.baseUrl, config.baseUrl);
+
+  const discard = (message: string): 'discarded' => {
+    set({ syncState: 'idle', message });
+    return 'discarded';
+  };
+
+  /** Like setConfig, but takes the links as they are: for states WordPress has just confirmed. */
+  const storeConfig = (cfg: WpSyncConfig) => {
+    set({ config: cfg });
+    try {
+      saveWpConfig(cfg);
+    } catch {
+      toast.warning(
+        'Die WordPress-Einstellungen konnten nicht gespeichert werden, vermutlich ist der Speicher dieses Browsers voll. Sie gelten nur, bis Sie die Seite schließen.',
+        { id: 'wp-config-not-saved' },
+      );
+    }
+  };
+
   /** The link as it is after a request; undefined if it was removed or now points elsewhere. */
   const linkNow = (docId: UUID, { config, link }: Request): WpPlanLink | undefined => {
     const now = get().config;
     const current = now.links[docId];
-    return now.baseUrl === config.baseUrl && current?.schoolyearKey === link.schoolyearKey ? current : undefined;
+    return isSameServer(now.baseUrl, config.baseUrl) && current?.schoolyearKey === link.schoolyearKey ? current : undefined;
   };
 
   const askConflict = (info: Omit<ConflictInfo, 'replaced'>, message = 'WordPress hat eine neuere Version.') => {
@@ -120,6 +148,7 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     const stage = stageToSend(base.stage, action);
     set({ syncState: 'sending', message: 'Sende an WordPress…' });
     const res = await pushDoc(config, link.schoolyearKey, doc, base.version, stage, token);
+    if (!isCurrent(req)) return discard(REQUEST_DROPPED);
     if (res.status === 'error') return refuse(res.message ?? 'Senden fehlgeschlagen.', res.reason, token);
     if (res.status === 'missing') {
       reportMissing(docId);
@@ -128,6 +157,7 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     if (res.status === 'conflict') {
       // The refusal does not name the stage. Without it a plan could be made public or hidden by accident.
       const latest = await fetchDoc(config, link.schoolyearKey, token);
+      if (!isCurrent(req)) return discard(REQUEST_DROPPED);
       const open = usePlannerStore.getState().doc;
       if (open && open.schoolyear.id !== docId) {
         return fail(`„${doc.meta.name}“ wurde nicht gesendet: WordPress hat eine neuere Version. Bitte öffnen Sie den Plan und senden Sie ihn erneut.`);
@@ -187,16 +217,16 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
       fail(`Server-Stand konnte nicht gespeichert werden.${full ? ' Der Speicher dieses Browsers ist voll.' : ''}`);
       return false;
     }
-    const { config, setConfig } = get();
+    const { config } = get();
     const { [docId]: previous, ...others } = config.links;
     const state = { stage, knownVersion: version, syncedLastSaved: doc.meta.lastSaved };
     if (load) {
       // Same place on WordPress: its calendars stay known.
       const known = previous?.schoolyearKey === load.sj ? previous : {};
       const link: WpPlanLink = { ...known, schoolyearKey: load.sj, schoolyearLabel: load.name, ...state };
-      setConfig({ ...config, enabled: true, links: { ...config.links, [id]: link } });
+      storeConfig({ ...config, enabled: true, links: { ...config.links, [id]: link } });
     } else if (previous) {
-      setConfig({ ...config, links: { ...others, [id]: { ...previous, ...state } } });
+      storeConfig({ ...config, links: { ...others, [id]: { ...previous, ...state } } });
     }
     setDocFn(doc);
     return true;
@@ -223,6 +253,11 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     set({ syncState: 'sending' });
     const res = await fetchDoc(req.config, req.link.schoolyearKey, req.token);
     if (get().conflict !== conflict) return null;
+    if (!isCurrent(req)) {
+      set({ conflict: null });
+      discard(REQUEST_DROPPED);
+      return null;
+    }
     if (!res?.exists && !res?.message) {
       reportMissing(conflict.docId);
       return null;
@@ -249,15 +284,9 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     missing: null,
 
     setConfig(cfg) {
-      set({ config: cfg });
-      try {
-        saveWpConfig(cfg);
-      } catch {
-        toast.warning(
-          'Die WordPress-Einstellungen konnten nicht gespeichert werden, vermutlich ist der Speicher dieses Browsers voll. Sie gelten nur, bis Sie die Seite schließen.',
-          { id: 'wp-config-not-saved' },
-        );
-      }
+      const before = get().config;
+      if (!isSameServer(before.baseUrl, cfg.baseUrl)) set({ conflict: null, pendingPull: null, missing: null });
+      storeConfig(resetMovedLinks(before, cfg));
     },
 
     patchLink(docId, patch) {
@@ -295,7 +324,12 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
       if (!conflict || conflict.load) return 'error';
       if (doc.schoolyear.id !== conflict.docId) return fail('Der geöffnete Plan gehört nicht zu diesem Konflikt. Es wurde nichts gesendet.');
       const stage = await withStage(conflict);
-      if (!stage) return 'error';
+      if (!stage) return useAuthStore.getState().token ? 'error' : 'discarded';
+      if (!conflict.serverStage) {
+        // The user agreed without knowing the stage the plan will have.
+        set({ syncState: 'conflict', message: 'Bitte prüfen Sie die Sichtbarkeit und bestätigen Sie erneut.', conflict: { ...conflict, serverStage: stage } });
+        return 'conflict';
+      }
       const current = storedState(doc);
       if (!current) return fail(NOT_STORED);
       return push(current, { version: conflict.serverVersion, stage }, conflict.action);
@@ -327,10 +361,10 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
       set({ syncState: 'sending', message: 'Wird von WordPress geladen…' });
       const res = await fetchDoc(config, req.link.schoolyearKey, token);
       const link = linkNow(docId, req);
+      if (!isCurrent(req)) return discard(REQUEST_DROPPED);
       // Another plan was opened, the user kept editing or changed the link during the request: drop the result.
       if (usePlannerStore.getState().doc !== localBefore || !link) {
-        set({ syncState: 'idle', message: '' });
-        return 'discarded';
+        return discard('Der Plan wurde während des Ladens geändert. Bitte laden Sie erneut.');
       }
       if (!res.exists) {
         if (res.message) return refuse(res.message, res.reason, token);
@@ -394,12 +428,19 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
 
     clearMissing() { set({ missing: null, syncState: 'idle', message: '' }); },
 
-    async loadFromWp(sj, name, setDocFn) {
+    async loadFromWp(sj, name, setDocFn, signal) {
       const { config } = get();
       const token = useAuthStore.getState().token;
       if (!token) return fail('Nicht angemeldet. Bitte mit IServ anmelden.');
-      set({ syncState: 'sending', message: `„${name}“ wird von WordPress geladen…` });
+      const loading = `„${name}“ wird von WordPress geladen…`;
+      set({ syncState: 'sending', message: loading });
       const res = await fetchDoc(config, sj, token);
+      if (signal?.aborted) {
+        // Another request may have started since; leave its state alone.
+        if (get().message === loading) discard('');
+        return 'discarded';
+      }
+      if (!isCurrent({ token, config })) return discard(REQUEST_DROPPED);
       if (!res.exists || !res.doc) return refuse(res.message ?? 'Plan nicht auf WordPress gefunden.', res.reason, token);
       const doc = res.doc;
       const docId = doc.schoolyear.id;

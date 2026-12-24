@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores/auth';
 import { testConnection, postProfileMap } from '@/lib/wp-sync';
 import { startIservLogin, iservLogout } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
-import { sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
+import { isSameServer, normalizeBaseUrl, normalizeSjKey, sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
 import { countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
 import { parseIcsWithReport, splitValidEvents, type IcsReport } from '@/lib/ics-import';
 import { IcsImportDialog } from '@/components/import/IcsImportDialog';
+import { useCommittedInput } from '@/hooks/useCommittedInput';
 import { toast } from 'sonner';
 import { exportExcel, exportIcs } from '@/lib/export-plan';
 import { endSessionIfExpired } from '@/stores/wp-session';
@@ -45,8 +46,9 @@ export function PublishTab() {
   const suggestedLabel = doc?.meta?.name ?? '';
 
   function handleLogin() {
-    if (!config.enabled || !config.baseUrl) return;
-    void startIservLogin(config.baseUrl);
+    address.commit();
+    const now = useWpSyncStore.getState().config;
+    if (now.enabled && now.baseUrl) void startIservLogin(now.baseUrl);
   }
 
   function handleLogout() {
@@ -79,6 +81,12 @@ export function PublishTab() {
     setConfig({ ...config, links: { ...config.links, [docId]: { ...base, ...patch } } });
   }
 
+  const address = useCommittedInput(config.baseUrl, normalizeBaseUrl, (baseUrl) =>
+    setConfig({ ...useWpSyncStore.getState().config, baseUrl }));
+  const currentKey = link?.schoolyearKey ?? suggestedSjKey;
+  // An empty key names no place on WordPress: keep the current one.
+  const sjKey = useCommittedInput(currentKey, (text) => normalizeSjKey(text) || currentKey, (schoolyearKey) => patchLink({ schoolyearKey }));
+
   // Ohne diesen Effekt bleibt `link` undefined, bis die Nutzerin zufällig ein
   // Gruppen-Checkbox oder "Erweitert"-Feld anfasst — bis dahin ist der
   // "Kalender einrichten"-Button disabled und StatusBar zeigt dauerhaft
@@ -109,7 +117,7 @@ export function PublishTab() {
     if (result.status === 'ok') {
       // The link may have changed during the request; the calendars belong to this key only.
       const now = useWpSyncStore.getState().config;
-      if (now.baseUrl === config.baseUrl && now.links[docId]?.schoolyearKey === sj) {
+      if (useAuthStore.getState().token === token && isSameServer(now.baseUrl, config.baseUrl) && now.links[docId]?.schoolyearKey === sj) {
         patchStoredLink(docId, { provisionedCalendars: result.calendars ?? [] });
       }
       setPmStatus('ok');
@@ -173,9 +181,9 @@ export function PublishTab() {
         <div>
           <Label>WordPress-Adresse</Label>
           <Input
-            value={config.baseUrl}
             placeholder="https://schule.example"
-            onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
+            aria-label="WordPress-Adresse"
+            {...address.inputProps}
           />
         </div>
         <div className="space-y-3 border-t pt-4">
@@ -195,10 +203,10 @@ export function PublishTab() {
           ) : (
             <div className="space-y-2">
               <p className="text-[12px] text-[var(--color-ink-500)]">Anmeldung über IServ erforderlich.</p>
-              <Button onClick={handleLogin} disabled={!config.baseUrl || !config.enabled}>
+              <Button onClick={handleLogin} disabled={!address.draft.trim() || !config.enabled}>
                 Mit IServ anmelden
               </Button>
-              {!config.baseUrl && (
+              {!address.draft.trim() && (
                 <p className="text-[12px] text-[var(--color-warning)]">Zuerst WordPress-Adresse eintragen.</p>
               )}
             </div>
@@ -313,9 +321,9 @@ export function PublishTab() {
               <div>
                 <Label>Schuljahr-Schlüssel (WP)</Label>
                 <Input
-                  value={link?.schoolyearKey ?? suggestedSjKey}
                   placeholder="sj_2026_27"
-                  onChange={(e) => patchLink({ schoolyearKey: e.target.value })}
+                  aria-label="Schuljahr-Schlüssel (WP)"
+                  {...sjKey.inputProps}
                 />
                 <p className="text-[12px] text-[var(--color-ink-500)] mt-1">
                   Identifiziert das Schuljahr in WordPress eindeutig. Wird automatisch vorgeschlagen.

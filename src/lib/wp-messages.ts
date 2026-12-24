@@ -11,6 +11,8 @@ export const FORBIDDEN =
   'oder an die Digitalisierungsbeauftragte bzw. den Digitalisierungsbeauftragten.';
 export const NOT_LOGGED_IN = 'Nicht angemeldet. Bitte unter Einstellungen → Veröffentlichung & Export anmelden.';
 export const NOT_LINKED = 'Dieser Plan ist nicht mit WordPress verknüpft (Einstellungen → Veröffentlichung & Export).';
+export const REQUEST_DROPPED =
+  'Die Anmeldung oder die WordPress-Adresse hat sich geändert. Der Vorgang wurde abgebrochen, bitte versuchen Sie es erneut.';
 export const PLAN_MISSING = 'Der Plan ist auf WordPress nicht mehr vorhanden.';
 export const NO_INTERFACE =
   'Unter dieser Adresse antwortet das Terminplan-Plugin nicht. Bitte prüfen Sie die WordPress-Adresse und den ' +

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
 import { PublishTab } from './PublishTab';
@@ -47,6 +47,26 @@ describe('PublishTab: ICS import', () => {
     await uploadIcs(container, ics(event('20260907', 'Drin')));
     await userEvent.click(await screen.findByRole('button', { name: '1 Termin übernehmen' }));
     expect(toast.success).not.toHaveBeenCalled();
+  });
+});
+
+describe('PublishTab: address and key', () => {
+  it('typing and taking it back keeps version and stage; a new key resets them', async () => {
+    store().patchLink(id, { knownVersion: 7, stage: 'oeffentlich' });
+    render(<PublishTab />);
+    const address = screen.getByLabelText('WordPress-Adresse');
+    await userEvent.type(address, 'x{Backspace}/');
+    await userEvent.tab();
+    expect(store().config.links[id]).toMatchObject({ knownVersion: 7, stage: 'oeffentlich' });
+    expect(store().config.baseUrl).toBe('https://wp.test');
+    const key = screen.getByLabelText('Schuljahr-Schlüssel (WP)');
+    fireEvent.change(key, { target: { value: '' } });
+    fireEvent.blur(key);
+    expect(store().config.links[id]).toMatchObject({ schoolyearKey: 'sj', knownVersion: 7 });
+    fireEvent.change(key, { target: { value: 'SJ_neu' } });
+    expect(store().config.links[id].knownVersion).toBe(7);
+    fireEvent.blur(key);
+    expect(store().config.links[id]).toMatchObject({ schoolyearKey: 'sj_neu', knownVersion: 0, stage: 'entwurf' });
   });
 });
 

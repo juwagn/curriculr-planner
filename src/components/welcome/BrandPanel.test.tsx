@@ -18,6 +18,19 @@ describe('BrandPanel', () => {
     expect(onLogin).toHaveBeenCalled();
   });
 
+  it('hands over the address when the field is left, not while typing', () => {
+    const onChange = vi.fn();
+    render(<BrandPanel authed={false} userName={null} groups={[]} baseUrl="https://schule.example" onBaseUrlChange={onChange} onLogin={() => {}} onLogout={() => {}} />);
+    const field = screen.getByLabelText('WordPress-Adresse');
+    fireEvent.change(field, { target: { value: 'https://schule.exampl' } });
+    fireEvent.change(field, { target: { value: ' https://Schule.example/ ' } });
+    fireEvent.blur(field);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: 'https://neu.example/' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onChange.mock.calls).toEqual([['https://neu.example']]);
+  });
+
   it('logged in: shows name + group + logout', () => {
     const onLogout = vi.fn();
     render(<BrandPanel authed userName="Martina Weber" groups={['Schulleitung']} baseUrl="https://schule.example" onBaseUrlChange={() => {}} onLogin={() => {}} onLogout={onLogout} />);

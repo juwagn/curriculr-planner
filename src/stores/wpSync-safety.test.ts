@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useWpSyncStore } from './wpSync';
 import { useAuthStore } from './auth';
 import { usePlannerStore } from './planner';
+import { clearLocalData } from './plan-admin';
 import { createEmptyDoc } from '@/lib/empty-doc';
 import { storage } from '@/lib/storage';
 import { loadWpConfig, type WpPlanLink } from '@/lib/wp-sync-config';
@@ -367,4 +368,112 @@ describe('expired session and missing permission', () => {
     await sync().pull('a', setDoc);
     expect(useAuthStore.getState().token).toBe('neu');
   });
+});
+
+describe('another place on WordPress', () => {
+  const full = link({
+    stage: 'oeffentlich', feedUrl: 'https://wp.test/f.ics', lastPushedAt: T0, calendarGroups: ['Eltern'],
+    provisionedCalendars: [{ group: null, label: 'Alle', feedUrl: 'https://wp.test/f.ics' }],
+  });
+  const fresh = { schoolyearKey: 'sj_2026_27', schoolyearLabel: '2026/27', calendarGroups: ['Eltern'], stage: 'entwurf', knownVersion: 0 };
+  beforeEach(() => setLinks({ a: full, c: full }));
+
+  it('a new key forgets what belonged to the old one, for this link only', () => {
+    sync().patchLink('a', { schoolyearKey: 'sj_neu' });
+    expect(sync().config.links.a).toEqual({ ...fresh, schoolyearKey: 'sj_neu' });
+    expect(sync().config.links.c).toEqual(full);
+  });
+
+  it('a new address resets every link and drops open questions', () => {
+    useWpSyncStore.setState({ missing: { docId: 'a' } });
+    sync().setConfig({ ...sync().config, baseUrl: 'https://andere.test' });
+    expect(sync().config.links).toEqual({ a: fresh, c: fresh });
+    expect(sync().missing).toBeNull();
+  });
+
+  it.each(['https://wp.test/', ' https://wp.test ', 'HTTPS://WP.Test//'])('%j is the same address', (baseUrl) => {
+    sync().setConfig({ ...sync().config, baseUrl });
+    expect(sync().config.links.a).toEqual(full);
+  });
+
+  it('does not overwrite a foreign plan that happens to have the same version', async () => {
+    const doc = plan('a', 'A');
+    await open(doc);
+    sync().patchLink('a', { schoolyearKey: 'sj_neu' });
+    mockPush.mockResolvedValueOnce({ status: 'ok', version: 1 });
+    await sync().send(doc);
+    expect(mockPush.mock.calls[0].slice(3, 5)).toEqual([0, 'entwurf']);
+  });
+});
+
+describe('login or address changed while a request runs', () => {
+  const server = { exists: true, doc: plan('a', 'Server', T1), version: 4, stage: 'entwurf' as const };
+  const nothingHappened = (before: string) => {
+    expect(JSON.stringify({ ...localStorage })).toBe(before);
+    expect(sync()).toMatchObject({ conflict: null, missing: null, pendingPull: null, syncState: 'idle' });
+  };
+  let before = '';
+  const events: [string, () => void][] = [
+    ['logout', () => { useAuthStore.getState().logout(); before = JSON.stringify({ ...localStorage }); }],
+    ['all local data deleted', () => { clearLocalData(); before = JSON.stringify({ ...localStorage }); }],
+    ['other address', () => { sync().setConfig({ ...sync().config, baseUrl: 'https://andere.test' }); before = JSON.stringify({ ...localStorage }); }],
+  ];
+  beforeEach(async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }));
+    await open(plan('a', 'A'));
+  });
+
+  it.each(events)('loadFromWp(): %s', async (_, happen) => {
+    mockFetch.mockImplementationOnce(async () => { happen(); return { ...server, doc: plan('z', 'Server') }; });
+    expect(await sync().loadFromWp('sj', 'Server', setDoc)).toBe('discarded');
+    nothingHappened(before);
+  });
+
+  it.each(events)('pull(): %s', async (_, happen) => {
+    mockFetch.mockImplementationOnce(async () => { happen(); return { exists: false }; });
+    expect(await sync().pull('a', setDoc)).toBe('discarded');
+    nothingHappened(before);
+  });
+
+  it.each(events)('send(): %s', async (_, happen) => {
+    mockPush.mockImplementationOnce(async () => { happen(); return { status: 'missing' }; });
+    expect(await sync().send(plan('a', 'A'))).toBe('discarded');
+    nothingHappened(before);
+  });
+
+  it.each(events)('while asking for the stage after a conflict: %s', async (_, happen) => {
+    mockPush.mockResolvedValueOnce({ status: 'conflict', serverVersion: 4, serverDoc: server.doc });
+    mockFetch.mockImplementationOnce(async () => { happen(); return server; });
+    expect(await sync().send(plan('a', 'A'))).toBe('discarded');
+    nothingHappened(before);
+  });
+
+  it('acceptServer() after a logout changes nothing', async () => {
+    useWpSyncStore.setState({ conflict: { docId: 'a', serverVersion: 4, serverDoc: server.doc, replaced: undefined } });
+    mockFetch.mockImplementationOnce(async () => { useAuthStore.getState().logout(); return server; });
+    expect(await sync().acceptServer(setDoc)).toBe(false);
+    expect(await storedName('a')).toBe('A');
+  });
+
+  it('drops a load the user walked away from', async () => {
+    const left = new AbortController();
+    mockFetch.mockImplementationOnce(async () => { left.abort(); return { ...server, doc: plan('z', 'Server') }; });
+    expect(await sync().loadFromWp('sj', 'Server', setDoc, left.signal)).toBe('discarded');
+    expect(storage.getRawDoc('z')).toBeNull();
+    expect(sync().syncState).toBe('idle');
+  });
+});
+
+it('keepLocal() shows a stage found out late before it sends anything', async () => {
+  const doc = plan('a', 'A');
+  await open(doc);
+  mockPush.mockResolvedValueOnce({ status: 'conflict', serverVersion: 5, serverDoc: plan('a', 'Server', T1) }).mockResolvedValueOnce({ status: 'ok', version: 6 });
+  mockFetch.mockResolvedValueOnce({ exists: false, message: 'offline' })
+    .mockResolvedValueOnce({ exists: true, doc: plan('a', 'Server', T1), version: 5, stage: 'oeffentlich' });
+  await sync().send(doc);
+  expect(await sync().keepLocal(doc)).toBe('conflict');
+  expect(mockPush).toHaveBeenCalledTimes(1);
+  expect(sync()).toMatchObject({ syncState: 'conflict', conflict: { serverStage: 'oeffentlich' } });
+  expect(await sync().keepLocal(doc)).toBe('synced');
+  expect(mockPush.mock.calls[1][4]).toBe('oeffentlich');
 });

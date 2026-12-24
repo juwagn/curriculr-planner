@@ -8,7 +8,8 @@ vi.mock('@/lib/wp-sync', () => ({
   fetchDoc: vi.fn(),
 }));
 
-vi.mock('@/lib/wp-sync-config', () => ({
+vi.mock('@/lib/wp-sync-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/wp-sync-config')>()),
   loadWpConfig: () => ({ enabled: false, baseUrl: '', links: {} }),
   saveWpConfig: vi.fn(),
 }));

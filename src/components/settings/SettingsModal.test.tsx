@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { toast } from 'sonner';
+import { act, render, screen, cleanup } from '@testing-library/react';
 import { SettingsModal } from './SettingsModal';
 import userEvent from '@testing-library/user-event';
 import { useUiStore, type SettingsTab } from '@/stores/ui';
@@ -116,5 +117,44 @@ describe('SettingsModal: ungespeicherte Änderungen', () => {
     await edit();
     await click(/^Info & Datenschutz/);
     expect(ui().settingsTab).toBe('info');
+  });
+});
+
+describe('SettingsModal: neuer Planstand bei offenem Reiter', () => {
+  function open(tab: SettingsTab) {
+    cleanup();
+    const doc = createEmptyDoc('Test', '2026/27', '2026-08-24', '2026-08-31', '2027-07-16');
+    doc.schoolyear.quarterBoundaries = ['2026-10-30', '2027-01-29', '2027-04-09'];
+    usePlannerStore.getState().setDoc(doc);
+    useUiStore.setState({ settingsModalOpen: true, settingsTab: tab });
+    render(<SettingsModal />);
+    return doc;
+  }
+
+  it('Kategorien: Speichern entfernt keine Kategorie aus dem geladenen Stand', async () => {
+    const doc = open('categories');
+    const added = { id: 'neu', label: 'Projekt', color: '#0058A0', slug: 'projekt', keywords: [] };
+    act(() => usePlannerStore.getState().setDoc({ ...doc, categories: [...doc.categories, added] }));
+    await userEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
+    expect(usePlannerStore.getState().doc!.categories.map((c) => c.id)).toContain('neu');
+  });
+
+  it('Schuljahr: Speichern entfernt keine Ferien aus dem geladenen Stand', async () => {
+    const doc = open('schoolyear');
+    const holidays = [{ id: 'h1', label: 'Serverferien', start: '2026-10-19', end: '2026-10-30', type: 'ferien' as const }];
+    act(() => usePlannerStore.getState().setDoc({ ...doc, schoolyear: { ...doc.schoolyear, holidays } }));
+    await userEvent.click(screen.getByRole('button', { name: /^Speichern/ }));
+    expect(usePlannerStore.getState().doc!.schoolyear.holidays).toHaveLength(1);
+  });
+
+  it('weist auf verworfene Eingaben hin, aber nur wenn es welche gab', async () => {
+    const info = vi.spyOn(toast, 'info');
+    const doc = open('schoolyear');
+    act(() => usePlannerStore.getState().setDoc({ ...doc }));
+    expect(info).not.toHaveBeenCalled();
+    await userEvent.type(screen.getByLabelText('Schuljahr'), 'x');
+    act(() => usePlannerStore.getState().setDoc({ ...doc }));
+    expect(info).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText('Schuljahr')).toHaveValue('2026/27');
   });
 });

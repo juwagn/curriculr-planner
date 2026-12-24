@@ -1,5 +1,7 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { usePlannerStore } from '@/stores/planner';
 import { useUiStore, type SettingsTab } from '@/stores/ui';
 import { SchoolyearTab } from './SchoolyearTab';
 import { CategoriesTab } from './CategoriesTab';
@@ -47,6 +49,9 @@ const CONTENT: Record<SettingsTab, React.ReactNode> = {
   info:       <InfoTab />,
 };
 
+/** Tabs that edit a copy of the plan. Saving a copy of an older state would undo what was loaded since. */
+const EDITS_COPY = new Set<SettingsTab>(['schoolyear', 'categories', 'groups', 'templates', 'appearance']);
+
 export function SettingsModal() {
   const open = useUiStore((s) => s.settingsModalOpen);
   const close = useUiStore((s) => s.closeSettings);
@@ -55,6 +60,13 @@ export function SettingsModal() {
 
   const [unsaved, setUnsaved] = useState(false);
   const guard = useDiscardGuard(unsaved);
+  const loadCount = usePlannerStore((s) => s.loadCount);
+
+  useEffect(() => usePlannerStore.subscribe((now, before) => {
+    if (now.loadCount !== before.loadCount && unsaved) {
+      toast.info('Ein neuer Stand des Plans wurde geladen. Ungespeicherte Eingaben in den Einstellungen sind verworfen.');
+    }
+  }), [unsaved]);
 
   // Keep the active tab visible in the horizontally scrolling mobile nav.
   // Callback ref (not an effect): the dialog content mounts after this component, so a ref object is still null then.
@@ -147,7 +159,9 @@ export function SettingsModal() {
 
           {/* ── Content area ── */}
           <div className="relative flex-1 overflow-y-auto p-4 sm:mt-11 sm:px-6 sm:pt-1 sm:pb-6 min-w-0 bg-[var(--color-paper-card)]">
-            <UnsavedContext value={setUnsaved}>{CONTENT[tab]}</UnsavedContext>
+            <UnsavedContext key={EDITS_COPY.has(tab) ? loadCount : undefined} value={setUnsaved}>
+              {CONTENT[tab]}
+            </UnsavedContext>
           </div>
         </div>
         {guard.asking && (

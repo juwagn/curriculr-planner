@@ -45,7 +45,7 @@ export default defineConfig(({ command }) => ({
     },
   ],
   resolve: { alias: { '@': resolve(__dirname, 'src') } },
-  // Y: is a network share; the harness churns .claude/ with temp files that
+  // On a network share the harness churns .claude/ with temp files that
   // vanish mid-stat and crash Vite's FSWatcher (UNKNOWN errno -4094). Exclude it.
   server: {
     port: 5173,

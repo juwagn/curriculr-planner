@@ -119,4 +119,56 @@ describe('LocalStorageAdapter', () => {
     expect(doc.version).toBe(6);
     expect(doc.ignoredConflicts).toEqual([]);
   });
+
+  it.each([
+    ['firstSchoolDay', '0026-08-24', /Erster Schultag.*2000 und 2100/],
+    ['lastSchoolDay', '2026-02-30', /Letzter Schultag/],
+    ['lastSchoolDay', '2090-07-16', /zwei Jahre/]
+  ])('rejects a backup with an impossible schoolyear (%s = %s)', async (field, value, message) => {
+    const doc = { ...sampleDoc, schoolyear: { ...sampleDoc.schoolyear, [field]: value } };
+    await expect(adapter.importJson(JSON.stringify(doc))).rejects.toThrow(message);
+  });
+
+  it('still loads a stored plan with an extreme schoolyear', async () => {
+    const doc = { ...sampleDoc, schoolyear: { ...sampleDoc.schoolyear, firstSchoolDay: '0026-08-24' } };
+    localStorage.setItem('curriculr-planner:doc:sy1', JSON.stringify(doc));
+    await expect(adapter.loadDoc('sy1')).resolves.toMatchObject({ meta: { name: 'Plan' } });
+  });
+
+  it('import errors are short, German and name the field', async () => {
+    const bad = { ...sampleDoc, events: [{ id: 'e' }] };
+    await expect(adapter.importJson(JSON.stringify(bad))).rejects.toThrow(
+      'Ungültige Backup-Datei: Termin 1, Feld „Titel“ fehlt oder ist ungültig.'
+    );
+    await expect(adapter.importJson('null')).rejects.toThrow('enthält keinen Curricu:lr-Plan');
+    await expect(adapter.importJson(JSON.stringify({ ...sampleDoc, version: 7 }))).rejects.toThrow('neueren Programmversion');
+  });
+
+  it('lists unreadable plans and hands out their raw data', async () => {
+    await adapter.saveDoc(sampleDoc);
+    const raw = JSON.stringify({ ...sampleDoc, meta: { name: 'Defekt', lastSaved: 'x' }, events: [{ id: 'e' }] });
+    localStorage.setItem('curriculr-planner:doc:bad', raw);
+    localStorage.setItem('curriculr-planner:doc:broken', '{"half');
+    localStorage.setItem('curriculr-planner:docs', JSON.stringify(['sy1', 'bad', 'broken', 'gone']));
+    expect((await adapter.listDocs()).map((d) => d.id)).toEqual(['sy1']);
+    expect(await adapter.listUnreadableDocs()).toEqual([
+      { id: 'bad', name: 'Defekt', reason: 'Termin 1, Feld „Titel“ fehlt oder ist ungültig.' },
+      { id: 'broken', name: null, reason: 'Kein gültiges JSON.' }
+    ]);
+    expect(adapter.getRawDoc('bad')).toBe(raw);
+  });
+
+  it('finds the plans again when the list itself is damaged', async () => {
+    await adapter.saveDoc(sampleDoc);
+    localStorage.setItem('curriculr-planner:docs', '[oops');
+    expect((await adapter.listDocs()).map((d) => d.id)).toEqual(['sy1']);
+  });
+
+  it('readLastSaved tells missing and unreadable apart', async () => {
+    await adapter.saveDoc(sampleDoc);
+    localStorage.setItem('curriculr-planner:doc:broken', '{"half');
+    expect(adapter.readLastSaved('sy1')).toBe('2026-05-26T00:00:00Z');
+    expect(adapter.readLastSaved('broken')).toBe('');
+    expect(adapter.readLastSaved('gone')).toBeNull();
+  });
 });

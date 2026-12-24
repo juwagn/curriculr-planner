@@ -1,5 +1,6 @@
 import { parseISO, format, addDays, startOfWeek, getDay, isWithinInterval } from 'date-fns';
 import type { Schoolyear, Holiday, ISODate, PlannerDocument } from '@/types';
+import { MAX_SCHOOLYEAR_WEEKS, isRealDate } from './plan-validation';
 
 export interface SchoolweekRange {
   index: number;
@@ -28,6 +29,7 @@ function fmt(d: Date): ISODate {
 
 /** Snaps a boundary date to the Friday of its Monday-based ISO week. */
 export function snapToFriday(iso: ISODate): ISODate {
+  if (!isRealDate(iso)) return iso;
   const monday = startOfWeek(parseISO(iso), { weekStartsOn: 1 });
   return fmt(addDays(monday, 4));
 }
@@ -39,7 +41,7 @@ export function computeSchoolweeks(sy: Schoolyear): SchoolweekRange[] {
   let index = 0;
   let cursor = start;
   let isFirstWeek = true;
-  while (cursor <= last) {
+  for (let week = 0; week < MAX_SCHOOLYEAR_WEEKS && cursor <= last; week++) {
     const monday = cursor;
     const friday = addDays(cursor, 4);
     let holidayDays = 0;
@@ -82,18 +84,24 @@ export interface QuarterRange {
 }
 
 export function getQuarterRange(quarter: 1 | 2 | 3 | 4, sy: Schoolyear): QuarterRange {
-  const snapped = sy.quarterBoundaries.map(snapToFriday);
+  // Stored plans may hold dates that do not exist; callers format the result, so stay valid.
+  const first = isRealDate(sy.firstSchoolDay) ? sy.firstSchoolDay : '2000-01-01';
+  const last = isRealDate(sy.lastSchoolDay) ? sy.lastSchoolDay : first;
+  const snapped = [0, 1, 2].map((i) => {
+    const iso = sy.quarterBoundaries[i] ?? '';
+    return isRealDate(iso) ? snapToFriday(iso) : last;
+  });
   const dayAfter = (iso: ISODate) => fmt(addDays(parseISO(iso), 1));
   const starts: ISODate[] = [
-    sy.firstSchoolDay,
+    first,
     dayAfter(snapped[0]),
     dayAfter(snapped[1]),
     dayAfter(snapped[2])
   ];
-  const ends: ISODate[] = [snapped[0], snapped[1], snapped[2], sy.lastSchoolDay];
+  const ends: ISODate[] = [snapped[0], snapped[1], snapped[2], last];
   return {
-    startDate: starts[quarter - 1] ?? sy.firstSchoolDay,
-    endDate: ends[quarter - 1] ?? sy.lastSchoolDay
+    startDate: starts[quarter - 1],
+    endDate: ends[quarter - 1]
   };
 }
 
@@ -112,7 +120,7 @@ export function computeWeekRows(sy: Schoolyear): WeekRow[] {
   let index = 0;
   let cursor = start;
   let isFirstWeek = true;
-  while (cursor <= last) {
+  for (let week = 0; week < MAX_SCHOOLYEAR_WEEKS && cursor <= last; week++) {
     const monday = cursor;
     const friday = addDays(cursor, 4);
     let holidayLabel: string | null = null;

@@ -51,4 +51,40 @@ describe('CategoriesTab', () => {
     await userEvent.click(screen.getByRole('button', { name: `${target.label} löschen` }));
     expect(screen.getByText('Kategorie löschen')).toBeInTheDocument();
   });
+
+  it('lässt Komma und Leerzeichen in Stichwörtern tippen', async () => {
+    const doc = setupDoc();
+    render(<CategoriesTab />);
+    const field = screen.getAllByPlaceholderText('z.B. konferenz, fk')[0];
+    await userEvent.clear(field);
+    await userEvent.type(field, 'runder tisch, fk,  ');
+    expect(field).toHaveValue('runder tisch, fk,  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(field).toHaveValue('runder tisch, fk');
+    expect(usePlannerStore.getState().doc!.categories[0]).toMatchObject({ id: doc.categories[0].id, keywords: ['runder tisch', 'fk'] });
+  });
+
+  it('speichert beim Umhängen keine unbenannte Kategorie und hängt nichts um', async () => {
+    const doc = setupDoc();
+    const target = doc.categories[0];
+    usePlannerStore.getState().addEvent({
+      id: 'e1', title: 'X', start: '2026-09-15', end: '2026-09-15', allDay: true, categoryId: target.id, groups: []
+    });
+    render(<CategoriesTab />);
+    await userEvent.click(screen.getByRole('button', { name: '+ Neue Kategorie' }));
+    await userEvent.click(screen.getByRole('button', { name: `${target.label} löschen` }));
+    await userEvent.click(screen.getByRole('button', { name: 'Umhängen & löschen' }));
+    const after = usePlannerStore.getState().doc!;
+    expect(after.categories).toEqual(doc.categories);
+    expect(after.events[0].categoryId).toBe(target.id);
+  });
+
+  it('vergibt auch für Namen ohne Buchstaben ein gültiges Kürzel', async () => {
+    setupDoc();
+    render(<CategoriesTab />);
+    await userEvent.click(screen.getByRole('button', { name: '+ Neue Kategorie' }));
+    await userEvent.type(screen.getAllByPlaceholderText('Name').at(-1)!, '***');
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(usePlannerStore.getState().doc!.categories.at(-1)).toMatchObject({ label: '***', slug: 'kategorie' });
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { computeSchoolweeks, isHoliday, isWeekend, isWithinSchoolyear, computeWeekRows, snapToFriday, getQuarterForDate, getQuarterRange, suggestQuarterBoundaries } from './schoolweeks';
+import { MAX_SCHOOLYEAR_WEEKS, isRealDate } from './plan-validation';
 import type { WeekRow } from './schoolweeks';
 import type { Schoolyear, PlannerDocument } from '@/types';
 
@@ -232,5 +233,25 @@ describe('SW 00 always included when firstSchoolDay falls within Sommerferien', 
   it('computeSchoolweeks: indices remain sequential starting from 0', () => {
     const weeks = computeSchoolweeks(syInSommerferien);
     weeks.forEach((w, i) => expect(w.index).toBe(i));
+  });
+});
+
+describe('absurd stored dates', () => {
+  const base: Schoolyear = {
+    id: 'x', label: 'x', firstSchoolDay: '0026-08-24', firstTeachingDay: '0026-08-24', lastSchoolDay: '2027-07-16',
+    holidays: [], quarterBoundaries: ['2026-10-30', '2027-01-29', '2027-04-09'], createdAt: '', updatedAt: ''
+  };
+
+  it('stops after a bounded number of weeks (year 0026)', () => {
+    expect(computeSchoolweeks(base)).toHaveLength(MAX_SCHOOLYEAR_WEEKS);
+    expect(computeWeekRows(base)).toHaveLength(MAX_SCHOOLYEAR_WEEKS);
+  });
+
+  it('getQuarterRange always returns dates that can be formatted', () => {
+    const sy = { ...base, firstSchoolDay: '2026-13-01', lastSchoolDay: '2027-02-30', quarterBoundaries: ['2026-99-99', '', '2027-04-09'] };
+    for (const q of [1, 2, 3, 4] as const) {
+      const r = getQuarterRange(q, sy);
+      expect(isRealDate(r.startDate) && isRealDate(r.endDate)).toBe(true);
+    }
   });
 });

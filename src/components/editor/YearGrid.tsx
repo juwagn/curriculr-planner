@@ -1,11 +1,12 @@
 import { useMemo, type MouseEvent } from 'react';
-import { addDays, differenceInCalendarDays, format, getDay, parseISO } from 'date-fns';
+import { getDay, parseISO } from 'date-fns';
 import { useDroppable } from '@dnd-kit/core';
 import { Plus, StickyNote } from 'lucide-react';
 import { Tooltip as TooltipPrimitive } from 'radix-ui';
 import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
 import { computeSchoolweeks, findSchoolweek, isHoliday } from '@/lib/schoolweeks';
+import { groupEventsByDay } from '@/lib/event-days';
 import { pastelize } from '@/lib/colors';
 import type { PlanEvent, Category } from '@/types';
 import { annotationsForWeek } from '@/lib/annotations';
@@ -31,13 +32,16 @@ function formatIsoDate(iso: string): string {
   return `${d}. ${MONTHS_DE[m - 1]} ${y}`;
 }
 
+/** Stops an absurd stored schoolyear (year 0026) from rendering thousands of months. */
+const MAX_MONTHS = 48;
+
 function monthRows(firstISO: string, lastISO: string): MonthRow[] {
   const [fy, fm] = firstISO.split('-').map(Number);
   const [ly, lm] = lastISO.split('-').map(Number);
   const rows: MonthRow[] = [];
   let y = fy;
   let m = fm - 1;
-  while (y < ly || (y === ly && m <= lm - 1)) {
+  while (rows.length < MAX_MONTHS && (y < ly || (y === ly && m <= lm - 1))) {
     rows.push({ year: y, month: m, label: `${MONTHS_DE[m]} ${y}` });
     m++;
     if (m > 11) {
@@ -210,20 +214,7 @@ export function YearGrid() {
 
   const events = doc?.events;
   const weeks = useMemo(() => (doc ? computeSchoolweeks(doc.schoolyear) : []), [doc]);
-  const eventsByDate = useMemo(() => {
-    const map = new Map<string, PlanEvent[]>();
-    if (!events) return map;
-    for (const e of events) {
-      const span = Math.max(0, differenceInCalendarDays(parseISO(e.end), parseISO(e.start)));
-      for (let i = 0; i <= span; i++) {
-        const iso = format(addDays(parseISO(e.start), i), 'yyyy-MM-dd');
-        const list = map.get(iso) ?? [];
-        list.push(e);
-        map.set(iso, list);
-      }
-    }
-    return map;
-  }, [events]);
+  const eventsByDate = useMemo(() => groupEventsByDay(events ?? []), [events]);
 
   if (!doc) return null;
 
@@ -282,7 +273,7 @@ export function YearGrid() {
                 </th>
                 {cols.map((d) => {
                   if (d > dim) return <td key={d} className="bg-[var(--color-paper-bg)]" aria-hidden="true" />;
-                  const iso = `${row.year}-${pad(row.month + 1)}-${pad(d)}`;
+                  const iso = `${String(row.year).padStart(4, '0')}-${pad(row.month + 1)}-${pad(d)}`;
                   const evs = eventsByDate.get(iso) ?? [];
                   const holiday = isHoliday(iso, doc.schoolyear.holidays);
                   const first = evs[0];

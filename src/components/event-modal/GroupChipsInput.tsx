@@ -45,6 +45,7 @@ export function GroupChipsInput({ available, value, onChange }: Props) {
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addCustom())}
           placeholder="Eigene Gruppe (Enter)"
+          aria-label="Eigene Gruppe hinzufügen"
           className="text-[13px]"
         />
       </div>

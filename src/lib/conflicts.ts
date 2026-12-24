@@ -1,5 +1,5 @@
-import { addDays, format, parseISO, differenceInCalendarDays } from 'date-fns';
-import type { ISODate, PlannerDocument, PlanEvent, UUID } from '@/types';
+import type { PlannerDocument, UUID } from '@/types';
+import { eventDays, groupEventsByDay } from './event-days';
 import { isHoliday, isWeekend, isWithinSchoolyear } from './schoolweeks';
 
 export type ConflictType =
@@ -22,13 +22,6 @@ export interface Conflict {
 const STRICT_HOLIDAY_SLUGS = ['pruefung', 'elternabend'];
 const OVERLOAD_THRESHOLD = 3;
 
-function coveredDays(e: PlanEvent): ISODate[] {
-  const days: ISODate[] = [];
-  const span = Math.max(0, differenceInCalendarDays(parseISO(e.end), parseISO(e.start)));
-  for (let i = 0; i <= span; i++) days.push(format(addDays(parseISO(e.start), i), 'yyyy-MM-dd'));
-  return days;
-}
-
 function makeKey(type: ConflictType, eventIds: UUID[], date: string): string {
   return `${type}|${[...eventIds].sort().join(',')}|${date}`;
 }
@@ -39,7 +32,7 @@ export function detectConflicts(doc: PlannerDocument): Conflict[] {
   const out: Conflict[] = [];
 
   for (const e of doc.events) {
-    const days = coveredDays(e);
+    const days = eventDays(e);
     const slug = slugById.get(e.categoryId);
 
     const holidayHit = days.map((d) => isHoliday(d, sy.holidays)).find((h) => h !== null) ?? null;
@@ -76,15 +69,7 @@ export function detectConflicts(doc: PlannerDocument): Conflict[] {
     }
   }
 
-  const byDay = new Map<ISODate, PlanEvent[]>();
-  for (const e of doc.events) {
-    for (const d of coveredDays(e)) {
-      const arr = byDay.get(d) ?? [];
-      arr.push(e);
-      byDay.set(d, arr);
-    }
-  }
-  for (const [date, evs] of byDay) {
+  for (const [date, evs] of groupEventsByDay(doc.events)) {
     const allDay = evs.filter((e) => e.allDay);
     if (allDay.length > 1) {
       const ids = allDay.map((e) => e.id);

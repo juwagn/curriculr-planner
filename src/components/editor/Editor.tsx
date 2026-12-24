@@ -3,6 +3,7 @@ import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useS
 import type { Announcements, DragStartEvent, ScreenReaderInstructions } from '@dnd-kit/core';
 import { usePlannerStore } from '@/stores/planner';
 import { EditorHeader } from './EditorHeader';
+import { SaveErrorBanner } from './SaveErrorBanner';
 import { EditorToolbar } from './EditorToolbar';
 import { WeekTable } from './WeekTable';
 import { YearGrid } from './YearGrid';
@@ -88,6 +89,7 @@ export function Editor({ onSwitchPlan }: Props) {
   return (
     <div className="h-[100dvh] flex flex-col bg-[var(--color-paper-bg)] overflow-hidden">
       <EditorHeader onSwitchPlan={onSwitchPlan} />
+      <SaveErrorBanner />
       <EditorToolbar />
       <DndContext
         sensors={sensors}

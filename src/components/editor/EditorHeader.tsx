@@ -58,10 +58,7 @@ export function EditorHeader({ onSwitchPlan }: Props) {
 
   function commitRename() {
     const trimmed = nameDraft.trim();
-    if (trimmed && trimmed !== doc!.meta.name) {
-      updateMeta({ name: trimmed });
-      toast.success('Plan umbenannt');
-    }
+    if (trimmed && trimmed !== doc!.meta.name && updateMeta({ name: trimmed })) toast.success('Plan umbenannt');
     setRenaming(false);
   }
 

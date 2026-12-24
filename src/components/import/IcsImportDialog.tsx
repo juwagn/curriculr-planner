@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { mapToEvents, shiftToSchoolyear, type ParsedEvent } from '@/lib/ics-import';
@@ -45,9 +45,9 @@ export function IcsImportDialog({ open, parsed, notices = [], categories, target
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Kalenderdatei (ICS) importieren</DialogTitle>
+          <DialogDescription className="text-[13px]">{countEvents(parsed.length)} gefunden</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-[13px] text-[var(--color-ink-900)]">
-          <p>{countEvents(parsed.length)} gefunden</p>
           {fallbackCount > 0 && (
             <p>
               {countEvents(fallbackCount)} ohne erkannte Kategorie {fallbackCount === 1 ? 'wird' : 'werden'} der Kategorie „{fallbackLabel}“ zugeordnet.

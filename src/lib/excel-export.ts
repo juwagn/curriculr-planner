@@ -14,6 +14,7 @@ const HEADINGS = [
   'Titel', 'Kategorie', 'Ganztägig', 'Anmerkung',
   'Ort', 'Gruppen', 'Startdatum', 'Enddatum', 'Endzeit', 'Notiz'
 ];
+const NO_CATEGORY = 'Ohne Kategorie';
 const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
 const dateDe = (iso: string) => format(parseISO(iso), 'dd.MM.yyyy');
@@ -57,14 +58,13 @@ function planRows(doc: PlannerDocument): string[][] {
     const events = doc.events
       .filter((e) => mondayOfWeek(e.start) === monday)
       .sort((a, b) => a.start.localeCompare(b.start) || (a.startTime ?? '').localeCompare(b.startTime ?? ''));
-    // The converter reports rows without week number and title as skipped, so write none that say nothing.
-    if (!key && !notes && events.length === 0) continue;
     // Without a title the converter does not take the row for an event.
     const heading = HEADINGS.map(() => '');
     heading.splice(0, 4, key, monday, key, label);
     heading[10] = notes;
-    rows.push(heading);
-    for (const e of events) rows.push(eventRow(e, monday, key, label, doc.categories.find((c) => c.id === e.categoryId)?.label ?? ''));
+    // The converter reports rows without week number and title as skipped, so write them only for a note.
+    if (key || notes) rows.push(heading);
+    for (const e of events) rows.push(eventRow(e, monday, key, label, doc.categories.find((c) => c.id === e.categoryId)?.label ?? NO_CATEGORY));
   }
   return rows;
 }
@@ -83,6 +83,8 @@ export function buildExcel(doc: PlannerDocument): ArrayBuffer {
   ];
   // Without this sheet the converter only knows its own categories.
   const categoryRows = [['Kategorie', 'Farbe'], ...doc.categories.map((c) => [c.label, c.color])];
+  const known = new Set(doc.categories.map((c) => c.id));
+  if (doc.events.some((e) => !known.has(e.categoryId))) categoryRows.push([NO_CATEGORY, '']);
   return writeXlsx([
     { name: 'Terminplan', rows: planRows(doc) },
     { name: 'Ferien', rows: holidayRows },

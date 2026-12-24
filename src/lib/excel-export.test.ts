@@ -106,4 +106,19 @@ describe('buildExcel read by the converter', () => {
     expect(readLikeKonverter(sheets).events).toEqual([]);
     expect(sheets['Terminplan']!.map((r) => r[10]).filter((t) => t?.startsWith('Notiz'))).toEqual(['Notiz Schulwoche', 'Notiz Ferien', 'Notiz außerhalb']);
   });
+
+  it('writes heading rows without a week number only for notes', () => {
+    const doc = createDemoDoc();
+    const rows = readSheets(buildExcel(doc))['Terminplan']!.slice(1);
+    expect(rows.filter((r) => r[0] === '' && r[7] === '')).toEqual([]);
+    expect(rows.some((r) => r[7] === 'Nachschreibklausur')).toBe(true);
+  });
+
+  it('names a missing category and lists it for the converter', () => {
+    const doc = createDemoDoc();
+    doc.events = [{ ...doc.events[0]!, title: 'Herbstferien', categoryId: 'weg' }];
+    const sheets = readSheets(buildExcel(doc));
+    expect(readLikeKonverter(sheets).events).toMatchObject([{ title: 'Herbstferien', category: 'Ohne Kategorie' }]);
+    expect(readSheets(buildExcel(createDemoDoc()))['Kategorien']!.map((r) => r[0])).not.toContain('Ohne Kategorie');
+  });
 });

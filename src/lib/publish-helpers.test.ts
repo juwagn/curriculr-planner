@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { missingGroupCalendars } from './publish-helpers';
+import { countOutsideSchoolyear, missingGroupCalendars } from './publish-helpers';
 import type { WpCalendarGroup } from './wp-sync-config';
 
 const cal = (group: string | null): WpCalendarGroup => ({ group, label: group ?? 'Alle', feedUrl: null });
@@ -16,5 +16,15 @@ describe('missingGroupCalendars', () => {
   });
   it('returns empty for no groups', () => {
     expect(missingGroupCalendars([], [])).toEqual([]);
+  });
+});
+
+describe('countOutsideSchoolyear', () => {
+  it('counts only events without a day inside the school year', () => {
+    const year = { firstSchoolDay: '2026-08-24', lastSchoolDay: '2027-07-16' };
+    const days = (start: string, end = start) => ({ start, end });
+    expect(countOutsideSchoolyear([
+      days('2026-08-23'), days('2026-08-20', '2026-08-24'), days('2026-12-01'), days('2027-07-16', '2027-07-20'), days('2027-07-17'),
+    ], year)).toBe(2);
   });
 });

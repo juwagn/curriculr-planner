@@ -6,30 +6,23 @@ import { testConnection, postProfileMap } from '@/lib/wp-sync';
 import { startIservLogin, iservLogout } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
 import { sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
-import { missingGroupCalendars } from '@/lib/publish-helpers';
+import { countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { parseIcs, splitValidEvents, type ParsedEvent } from '@/lib/ics-import';
+import { parseIcsWithReport, splitValidEvents, type IcsReport } from '@/lib/ics-import';
 import { IcsImportDialog } from '@/components/import/IcsImportDialog';
 import { toast } from 'sonner';
-import { buildIcs, slugify } from '@/lib/ics-export';
-import { buildExcel } from '@/lib/excel-export';
+import { exportExcel, exportIcs } from '@/lib/export-plan';
+import { endSessionIfExpired } from '@/stores/wp-session';
+import type { PlanEvent } from '@/types';
 import { TriangleAlert } from 'lucide-react';
-
-function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export function PublishTab() {
   const config     = useWpSyncStore((s) => s.config);
   const setConfig  = useWpSyncStore((s) => s.setConfig);
+  const patchStoredLink = useWpSyncStore((s) => s.patchLink);
   const doc        = usePlannerStore((s) => s.doc);
   const addEvents  = usePlannerStore((s) => s.addEvents);
   const authStatus = useAuthStore((s) => s.status);
@@ -39,7 +32,8 @@ export function PublishTab() {
 
   const [testState, setTestState] = useState({ msg: '', busy: false });
   const [pmStatus, setPmStatus]   = useState<'idle' | 'sending' | 'ok' | 'error'>('idle');
-  const [parsed, setParsed]       = useState<ParsedEvent[] | null>(null);
+  const [pmMessage, setPmMessage] = useState('');
+  const [icsReport, setIcsReport] = useState<IcsReport | null>(null);
   const fileRef                   = useRef<HTMLInputElement>(null);
 
   const docId = doc?.schoolyear.id;
@@ -66,11 +60,17 @@ export function PublishTab() {
     setTestState({ msg: 'Teste…', busy: true });
     const r = await testConnection(config, token);
     setTestState({ msg: r.message, busy: false });
+    endSessionIfExpired(r.reason, token);
+    if (r.reason === 'expired') toast.warning(r.message, { id: 'wp-session' });
   }
 
   function patchLink(patch: Partial<WpPlanLink>) {
     if (!docId) return;
-    const base: WpPlanLink = link ?? {
+    if (link) {
+      patchStoredLink(docId, patch);
+      return;
+    }
+    const base: WpPlanLink = {
       schoolyearKey:   suggestedSjKey,
       schoolyearLabel: suggestedLabel,
       stage:           'entwurf',
@@ -107,18 +107,25 @@ export function PublishTab() {
     setPmStatus('sending');
     const result = await postProfileMap(config, token, sj, label, calendarGroups);
     if (result.status === 'ok') {
-      patchLink({ provisionedCalendars: result.calendars ?? [] });
+      // The link may have changed during the request; the calendars belong to this key only.
+      const now = useWpSyncStore.getState().config;
+      if (now.baseUrl === config.baseUrl && now.links[docId]?.schoolyearKey === sj) {
+        patchStoredLink(docId, { provisionedCalendars: result.calendars ?? [] });
+      }
       setPmStatus('ok');
     } else {
+      endSessionIfExpired(result.reason, token);
+      if (result.reason === 'expired') toast.warning(result.message, { id: 'wp-session' });
+      setPmMessage(result.message ?? '');
       setPmStatus('error');
     }
   }
 
   async function onFile(file: File) {
     try {
-      const events = parseIcs(await file.text());
-      if (events.length === 0) { toast.error('Keine Termine in der ICS gefunden'); return; }
-      setParsed(events);
+      const report = parseIcsWithReport(await file.text());
+      if (report.events.length === 0 && report.notices.length === 0) toast.error('Keine Termine in der ICS gefunden');
+      else setIcsReport(report);
     } catch (e) {
       toast.error('ICS ungültig: ' + (e as Error).message);
     }
@@ -126,19 +133,24 @@ export function PublishTab() {
 
   const availableGroups = doc?.availableGroups ?? [];
 
-  const exportIcs = () => {
-    if (!doc) return;
-    const ics = buildIcs(doc);
-    downloadBlob(`${slugify(doc.meta.name)}.ics`, new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    toast.success('ICS heruntergeladen');
-  };
-
-  const exportExcel = () => {
-    if (!doc) return;
-    const buf = buildExcel(doc);
-    downloadBlob(`${slugify(doc.meta.name)}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    toast.success('Excel heruntergeladen');
-  };
+  function onImportEvents(events: PlanEvent[]) {
+    const { valid, invalid } = splitValidEvents(events);
+    setIcsReport(null);
+    const skipped = invalid.length === 0
+      ? ''
+      : ` ${invalid.length} ungültige übersprungen: ${invalid.map((e) => e.title || '(ohne Titel)').join(', ')}.`;
+    if (valid.length === 0) {
+      toast.error(`Keine Termine importiert.${skipped}`);
+      return;
+    }
+    // Refused: the store has told the user why.
+    if (!doc || !addEvents(valid)) return;
+    const outside = countOutsideSchoolyear(valid, doc.schoolyear);
+    const outsideText = outside === 0 ? '' : ` ${outside} davon ${outside === 1 ? 'liegt' : 'liegen'} außerhalb des Schuljahres.`;
+    const text = `${valid.length} ${valid.length === 1 ? 'Termin' : 'Termine'} importiert.${outsideText}${skipped}`;
+    if (outsideText || skipped) toast.warning(text);
+    else toast.success(text);
+  }
 
   return (
     <div className="space-y-6 max-w-xl">
@@ -243,7 +255,7 @@ export function PublishTab() {
               {pmStatus === 'sending' ? 'Einrichten…' : 'Kalender einrichten →'}
             </Button>
             {pmStatus === 'ok'    && <p className="text-[12px] text-[var(--color-status-green)]">Eingerichtet</p>}
-            {pmStatus === 'error' && <p className="text-[12px] text-[var(--color-danger)]">Fehler beim Einrichten</p>}
+            {pmStatus === 'error' && <p className="text-[12px] text-[var(--color-danger)]">{pmMessage || 'Fehler beim Einrichten'}</p>}
           </div>
           {provisionedCalendars.length > 0 && (
             <div className="rounded-md border border-[var(--color-marine-200)] p-3 space-y-2">
@@ -336,10 +348,10 @@ export function PublishTab() {
           Plan als Datei exportieren. Das Export-Menü oben rechts bietet dieselben Optionen.
         </p>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" onClick={exportIcs} disabled={!doc}>
+          <Button variant="outline" onClick={() => { if (doc) exportIcs(doc); }} disabled={!doc}>
             ICS-Datei (.ics)
           </Button>
-          <Button variant="outline" onClick={exportExcel} disabled={!doc}>
+          <Button variant="outline" onClick={() => { if (doc) exportExcel(doc); }} disabled={!doc}>
             Excel-Konverter-Format (.xlsx)
           </Button>
         </div>
@@ -375,24 +387,13 @@ export function PublishTab() {
               }}
             />
             <IcsImportDialog
-              open={parsed !== null}
-              parsed={parsed ?? []}
+              open={icsReport !== null}
+              parsed={icsReport?.events ?? []}
+              notices={icsReport?.notices}
               categories={doc.categories}
               targetSchoolyear={doc.schoolyear}
-              onCancel={() => setParsed(null)}
-              onConfirm={(events) => {
-                const { valid, invalid } = splitValidEvents(events);
-                addEvents(valid);
-                setParsed(null);
-                if (invalid.length === 0) {
-                  toast.success(`${valid.length} Termine importiert`);
-                } else {
-                  toast.warning(
-                    `${valid.length} Termine importiert, ${invalid.length} ungültige übersprungen: ` +
-                    invalid.map((e) => e.title || '(ohne Titel)').join(', ')
-                  );
-                }
-              }}
+              onCancel={() => setIcsReport(null)}
+              onConfirm={onImportEvents}
             />
           </>
         )}

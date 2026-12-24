@@ -217,6 +217,14 @@ describe('two tabs', () => {
     expect(store().saveProblem).toBeNull();
   });
 
+  it('saves a new plan that was never stored', () => {
+    const doc = makeDoc();
+    store().setDoc(doc);
+    store().addEvent(event(doc, 'e1'));
+    expect(flushPendingSave()).toBe(true);
+    expect(stored(doc).events).toHaveLength(1);
+  });
+
   it('ignores writes to other plans', () => {
     const other = makeDoc('B');
     storage.saveDocSync(other);

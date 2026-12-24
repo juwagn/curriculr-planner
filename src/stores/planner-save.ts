@@ -16,8 +16,8 @@ export type SaveResult = { ok: true; doc: PlannerDocument } | { ok: false; probl
 
 const SAVE_DELAY_MS = 300;
 
-/** The stored state this tab last loaded or wrote. */
-let known: { id: UUID; lastSaved: string } | null = null;
+/** The stored state this tab last loaded or wrote; `lastSaved` is null for a plan never stored yet. */
+let known: { id: UUID; lastSaved: string | null } | null = null;
 let dirty = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -26,11 +26,16 @@ function clearTimer() {
   timer = null;
 }
 
-/** `doc` is now exactly what storage holds; pending writes of the previous state are dropped. */
+/** `doc` is now what storage holds (or a new plan it does not hold yet); pending writes of the previous state are dropped. */
 export function markInSync(doc: PlannerDocument | null) {
   clearTimer();
   dirty = false;
-  known = doc ? { id: doc.schoolyear.id, lastSaved: doc.meta.lastSaved } : null;
+  if (!doc) {
+    known = null;
+    return;
+  }
+  const id = doc.schoolyear.id;
+  known = { id, lastSaved: storage.readLastSaved(id) === null ? null : doc.meta.lastSaved };
 }
 
 export function isDirty(): boolean {

@@ -19,6 +19,6 @@
     "paths": { "@/*": ["./src/*"] },
     "ignoreDeprecations": "6.0"
   },
-  "include": ["src", "tests"],
+  "include": ["src"],
   "references": [{ "path": "./tsconfig.node.json" }]
 }

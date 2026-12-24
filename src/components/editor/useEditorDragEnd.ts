@@ -1,7 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { usePlannerStore } from '@/stores/planner';
-import { useUiStore } from '@/stores/ui';
+import { placeTemplateAt } from './placement';
 
 const TEMPLATE_PREFIX = 'template:';
 
@@ -9,7 +9,7 @@ const TEMPLATE_PREFIX = 'template:';
  * Shared drag-end handler for the editor views (WeekTable + YearGrid). Handles
  * drag sources. Events/templates drop onto day cells (`data.type === 'cell'`);
  * annotations drop onto week cells/cards:
- *  - template chips from TemplatesSidebar → create event from template
+ *  - template chips from TemplatesSidebar → open the form with a draft from the template
  *  - resize-end handles → extend an event's end date
  *  - event blocks → move an event (preserving its span)
  *  - annotation cards → move or place one note before another note
@@ -34,11 +34,7 @@ export function handleEditorDragEnd(e: DragEndEvent): void {
   // Template drop (click-to-place's drag counterpart).
   if (String(active.id).startsWith(TEMPLATE_PREFIX)) {
     const tid = String(active.id).slice(TEMPLATE_PREFIX.length);
-    const newId = usePlannerStore.getState().createEventFromTemplate(tid, dropIso);
-    if (newId) {
-      useUiStore.getState().openEditEvent(newId);
-      useUiStore.getState().armTemplate(null);
-    }
+    placeTemplateAt(tid, dropIso);
     return;
   }
 

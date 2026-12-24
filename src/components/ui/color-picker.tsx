@@ -40,7 +40,7 @@ export function ColorPicker({ value, onChange, palette = CATEGORY_PALETTE, 'aria
             aria-label={name}
             aria-pressed={active}
             title={name}
-            className="group/swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
+            className="group/swatch grid h-9 w-7 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-default)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:w-9 pointer-coarse:w-9"
           >
             <span
               className={`size-6 rounded-full border transition-transform group-hover/swatch:scale-110 ${
@@ -55,7 +55,7 @@ export function ColorPicker({ value, onChange, palette = CATEGORY_PALETTE, 'aria
         );
       })}
       <label
-        className="group/swatch relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[13px] leading-none text-[var(--color-ink-500)] focus-within:shadow-[var(--cl-focus-ring)] max-lg:size-11 pointer-coarse:size-11"
+        className="group/swatch relative grid h-9 w-7 shrink-0 cursor-pointer place-items-center rounded-[var(--radius-default)] text-[13px] leading-none text-[var(--color-ink-500)] focus-within:shadow-[var(--cl-focus-ring)] max-lg:w-9 pointer-coarse:w-9"
         title="Eigene Farbe"
       >
         <span className="grid size-6 place-items-center rounded-full border border-dashed border-[var(--cl-border)] group-hover/swatch:border-[var(--color-marine-700)]" aria-hidden="true">

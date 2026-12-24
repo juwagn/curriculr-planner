@@ -7,6 +7,7 @@ vi.mock('@/lib/storage', () => ({
     listDocs: vi.fn().mockResolvedValue([
       { id: 'sy1', name: 'Mein Plan', schoolyearLabel: '2026/27', eventCount: 12, lastSaved: '2026-06-12T09:00:00Z' },
     ]),
+    listUnreadableDocs: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -41,7 +42,7 @@ vi.mock('@/lib/wp-auth-actions', () => ({
 const noop = () => {};
 function renderWelcome(over: Record<string, unknown> = {}) {
   return render(
-    <Welcome onCreateNew={noop} onOpenDoc={noop} onImportJson={noop} onStartTour={noop} onEnterEditor={noop} {...over} />,
+    <Welcome onCreateNew={noop} onOpenDoc={noop} onImportJson={noop} onStartDemo={noop} onStartTour={noop} onEnterEditor={noop} {...over} />,
   );
 }
 

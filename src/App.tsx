@@ -4,6 +4,7 @@ import { Welcome } from '@/components/welcome/Welcome';
 import { Wizard } from '@/components/wizard/Wizard';
 import { Editor } from '@/components/editor/Editor';
 import { PlanSwitcherDialog } from '@/components/welcome/PlanSwitcherDialog';
+import { SyncDialogs } from '@/components/sync/SyncDialogs';
 import { storage } from '@/lib/storage';
 import { flushPendingSave, usePlannerStore } from '@/stores/planner';
 import { installPersistenceGuards } from '@/stores/planner-tabs';
@@ -139,16 +140,17 @@ export default function App() {
     if (await openDemo()) setTourPending(true);
   };
 
-  const importDoc = async (doc: PlannerDocument) => {
-    // "Demo ausprobieren" arrives here with a freshly made demo (never saved since its creation).
-    const freshDemo = doc.schoolyear.id === DEMO_DOC_ID && doc.meta.lastSaved === doc.schoolyear.createdAt;
-    if (freshDemo) await openDemo();
-    else await storeAndShow(doc, 'Import fehlgeschlagen');
-  };
+  const importDoc = (doc: PlannerDocument): Promise<boolean> => storeAndShow(doc, 'Import fehlgeschlagen');
 
   return (
     <>
       <Toaster richColors position="bottom-right" />
+      <SyncDialogs
+        onLoaded={() => {
+          setPlanSwitcherOpen(false);
+          setRoute('editor');
+        }}
+      />
       {route === 'loading' && (
         <div className="min-h-screen flex items-center justify-center text-[13px] text-[var(--color-ink-500)]">
           Lädt…
@@ -157,8 +159,9 @@ export default function App() {
       {route === 'welcome' && (
         <Welcome
           onCreateNew={() => setRoute('wizard')}
-          onOpenDoc={openDoc}
-          onImportJson={importDoc}
+          onOpenDoc={(id) => void openDoc(id)}
+          onImportJson={(doc) => void importDoc(doc)}
+          onStartDemo={() => void openDemo()}
           onStartTour={startTour}
           onEnterEditor={() => setRoute('editor')}
         />
@@ -176,6 +179,8 @@ export default function App() {
             open={planSwitcherOpen}
             onClose={() => setPlanSwitcherOpen(false)}
             onCreateNew={() => setRoute('wizard')}
+            onOpenDoc={openDoc}
+            onImportJson={importDoc}
           />
         </>
       )}

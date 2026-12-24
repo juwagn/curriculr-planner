@@ -11,12 +11,12 @@ import type { PlannerDocument } from '@/types';
 const wizardDoc = vi.hoisted(() => ({ current: null as PlannerDocument | null }));
 
 vi.mock('@/components/welcome/Welcome', () => ({
-  Welcome: (p: { onOpenDoc(id: string): void; onStartTour(): void; onCreateNew(): void; onImportJson(d: PlannerDocument): void }) => (
+  Welcome: (p: { onOpenDoc(id: string): void; onStartTour(): void; onCreateNew(): void; onStartDemo(): void }) => (
     <>
       <p>Startseite</p>
       <button onClick={() => p.onOpenDoc('kaputt')}>oeffnen</button>
       <button onClick={p.onStartTour}>tour</button>
-      <button onClick={() => p.onImportJson(createDemoDoc())}>demo</button>
+      <button onClick={p.onStartDemo}>demo</button>
       <button onClick={p.onCreateNew}>neu</button>
     </>
   )

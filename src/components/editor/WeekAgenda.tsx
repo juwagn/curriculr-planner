@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Plus, StickyNote, TriangleAlert } from 'lucide-react';
-import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
 import { annotationsForWeek } from '@/lib/annotations';
 import { isHoliday } from '@/lib/schoolweeks';
@@ -8,6 +7,7 @@ import { pastelize } from '@/lib/colors';
 import type { Category, PlanEvent } from '@/types';
 import type { Conflict } from '@/lib/conflicts';
 import { NotePopover } from './NotePopover';
+import { createOrPlaceAt } from './placement';
 import { useWeekData, dayIso, fmtDot } from './useWeekData';
 
 const DAY_NAMES = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -40,6 +40,7 @@ function AgendaEvent({ event, category, conflicts, dayIso: iso, onOpen }: Agenda
   return (
     <button
       type="button"
+      data-focus-key={`event:${event.id}`}
       onClick={() => onOpen(event.id)}
       className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-[var(--radius-input)] px-3 py-2 text-left text-[15px] leading-[1.35] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none"
       style={{
@@ -76,26 +77,12 @@ function AgendaEvent({ event, category, conflicts, dayIso: iso, onOpen }: Agenda
  */
 export function WeekAgenda() {
   const { doc, rows, filteredRows, categoryById, eventsByDate, conflictMap, rowHasEvents } = useWeekData();
-  const openCreate = useUiStore((s) => s.openCreateEvent);
   const openEdit = useUiStore((s) => s.openEditEvent);
   const currentQuarter = useUiStore((s) => s.currentQuarter);
   const [notePopoverSw, setNotePopoverSw] = useState<number | null>(null);
   const [notePopoverId, setNotePopoverId] = useState<string | null>(null);
 
   if (!doc) return null;
-
-  const createInWeek = (iso: string) => {
-    const armed = useUiStore.getState().armedTemplateId;
-    if (armed) {
-      const newId = usePlannerStore.getState().createEventFromTemplate(armed, iso);
-      if (newId) {
-        openEdit(newId);
-        useUiStore.getState().armTemplate(null);
-      }
-      return;
-    }
-    openCreate(iso);
-  };
 
   const popoverWeek =
     notePopoverSw !== null ? rows.find((r) => r.kind === 'schoolweek' && r.index === notePopoverSw) : null;
@@ -214,6 +201,7 @@ export function WeekAgenda() {
                         <li key={a.id}>
                           <button
                             type="button"
+                            data-focus-key={`note:${a.id}`}
                             onClick={() => {
                               if (row.kind !== 'schoolweek') return;
                               setNotePopoverId(a.id);
@@ -232,7 +220,7 @@ export function WeekAgenda() {
                   <div className="mt-2 flex flex-wrap gap-x-1 gap-y-0 border-t border-[var(--cl-line)] pt-1">
                     <button
                       type="button"
-                      onClick={() => createInWeek(row.startDate)}
+                      onClick={() => createOrPlaceAt(row.startDate)}
                       className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-input)] px-2 text-[13px] font-medium text-[var(--cl-marine-800)] hover:bg-[var(--cl-bg)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none"
                     >
                       <Plus className="h-4 w-4" aria-hidden="true" />

@@ -26,3 +26,16 @@ describe('SettingsModal sizing', () => {
     expect(tall).toBe(short);
   });
 });
+
+describe('SettingsModal navigation', () => {
+  it('marks the active tab via aria-current on a neutral surface', () => {
+    cleanup();
+    useUiStore.setState({ settingsModalOpen: true, settingsTab: 'groups' });
+    render(<SettingsModal />);
+    const active = screen.getByRole('button', { name: 'Gruppen' });
+    expect(active).toHaveAttribute('aria-current', 'page');
+    expect(active).toHaveClass('aria-[current=page]:bg-[var(--cl-line)]');
+    expect(active.style.background).toBe('');
+    expect(screen.getByRole('button', { name: 'Kategorien' })).not.toHaveAttribute('aria-current');
+  });
+});

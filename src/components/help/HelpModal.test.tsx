@@ -48,6 +48,13 @@ describe('HelpModal', () => {
     expect(screen.getByTestId('section-export')).toBeInTheDocument();
   });
 
+  it('marks the active topic via aria-current', () => {
+    render(<HelpModal />);
+    fireEvent.click(screen.getByRole('button', { name: /Ansichten/i }));
+    expect(screen.getByRole('button', { name: /Ansichten/i })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('button', { name: /Erste Schritte/i })).not.toHaveAttribute('aria-current');
+  });
+
   it('tour CTA closes help and sets tourPending', () => {
     render(<HelpModal />);
     fireEvent.click(screen.getByRole('button', { name: /Geführte Tour starten/i }));

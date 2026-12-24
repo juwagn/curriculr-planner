@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
@@ -26,6 +26,7 @@ interface Pending {
 }
 
 export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: Props) {
+  const stateId = useId();
   const [selected, setSelected] = useState(stateCode ?? '');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +74,9 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
     <div className="space-y-3 rounded-[var(--radius-default)] border border-[var(--color-ink-200)] bg-[var(--color-paper-bg)]/40 p-3">
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <Label className="mb-1.5">Bundesland</Label>
+          <Label htmlFor={stateId} className="mb-1.5">Bundesland</Label>
           <Select value={selected} onValueChange={setSelected}>
-            <SelectTrigger className="w-[240px]">
+            <SelectTrigger id={stateId} className="w-[240px] max-w-full">
               <SelectValue placeholder="Bundesland wählen" />
             </SelectTrigger>
             <SelectContent>

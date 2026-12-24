@@ -36,48 +36,48 @@ export function HelpModal() {
 
   return (
     <Dialog open onOpenChange={(o) => !o && closeHelp()}>
-      <DialogContent className="!max-w-[min(960px,calc(100vw-2rem))] !w-[min(960px,calc(100vw-2rem))] max-h-[80vh] overflow-hidden p-0">
+      <DialogContent
+        scrollBody={false}
+        className="!max-w-[min(960px,calc(100vw-2rem))] !w-[min(960px,calc(100vw-2rem))] h-[min(640px,90vh)]"
+      >
         <DialogDescription className="sr-only">
           Hilfe mit Navigation zu Erste Schritte, Termine, Ansichten, Vorlagen sowie Export und Backup.
         </DialogDescription>
-        <div className="flex h-full" style={{ minHeight: 480 }}>
-          {/* Left navigation */}
-          <div
-            className="flex flex-col border-r border-[var(--color-ink-200)] bg-[var(--color-paper-bg)] flex-shrink-0"
-            style={{ width: 200 }}
-          >
-            <DialogTitle className="px-4 pt-5 pb-3 text-[13px] font-bold text-[var(--color-marine-800)]">
+        <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
+          {/* Navigation: left column, on phones a title row above a scrolling tab row */}
+          <div className="flex shrink-0 flex-wrap items-center border-b border-[var(--color-ink-200)] bg-[var(--color-paper-bg)] sm:w-[200px] sm:flex-col sm:flex-nowrap sm:items-stretch sm:overflow-y-auto sm:border-r sm:border-b-0">
+            <DialogTitle className="flex-1 px-4 py-2 font-bold sm:flex-none sm:pt-5 sm:pb-3">
               Hilfe
             </DialogTitle>
-            <nav className="flex-1 px-2 space-y-0.5">
+            <nav
+              aria-label="Hilfethemen"
+              className="order-1 flex w-full gap-0.5 overflow-x-auto px-2 py-1.5 sm:order-none sm:flex-1 sm:flex-col sm:py-0"
+            >
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.id}
                   onClick={() => setActiveSection(item.id)}
-                  className="w-full text-left px-3 py-2 rounded-[var(--radius-default)] text-[12px] font-medium transition-colors"
-                  style={{
-                    background: activeSection === item.id ? 'var(--color-marine-800)' : 'transparent',
-                    color: activeSection === item.id ? 'var(--color-paper-card)' : 'var(--color-ink-500)',
-                  }}
+                  aria-current={activeSection === item.id ? 'page' : undefined}
+                  className="min-h-9 shrink-0 rounded-[var(--radius-default)] px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap text-[var(--color-ink-500)] transition-colors hover:text-[var(--color-ink-900)] focus-visible:ring-2 focus-visible:ring-[var(--color-marine-500)] focus-visible:outline-none focus-visible:ring-inset aria-[current=page]:bg-[var(--cl-line)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-ink-900)] max-lg:min-h-11 sm:w-full"
                 >
                   {item.label}
                 </button>
               ))}
             </nav>
             {/* Tour CTA */}
-            <div className="p-3 border-t border-[var(--color-ink-200)]">
+            <div className="mr-14 py-1 sm:mr-0 sm:border-t sm:border-[var(--color-ink-200)] sm:p-3">
               <button
                 onClick={handleStartTour}
-                className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--radius-default)] bg-[var(--color-marine-800)] py-2 text-[13px] font-semibold text-[var(--cl-on-primary)] hover:bg-[var(--color-marine-700)]"
+                className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--radius-default)] bg-[var(--color-marine-800)] px-3 py-2 text-[13px] font-semibold text-[var(--cl-on-primary)] hover:bg-[var(--color-marine-700)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:min-h-11"
               >
                 <Play className="h-4 w-4" aria-hidden="true" /> Geführte Tour starten
               </button>
-              <p className="text-center text-[12px] text-[var(--color-ink-400)] mt-1">~2 Minuten</p>
+              <p className="mt-1 hidden text-center text-[12px] text-[var(--color-ink-400)] sm:block">~2 Minuten</p>
             </div>
           </div>
 
           {/* Content area */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 sm:pr-14">
             {activeSection === 'start' && <SectionStart />}
             {activeSection === 'events' && <SectionEvents />}
             {activeSection === 'views' && <SectionViews />}

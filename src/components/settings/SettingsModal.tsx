@@ -62,7 +62,8 @@ export function SettingsModal() {
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent
-        className="!max-w-[min(1060px,calc(100vw-2rem))] !w-[min(1060px,calc(100vw-2rem))] !p-0 h-[min(680px,90vh)] max-h-[90vh] overflow-hidden flex flex-col gap-0"
+        scrollBody={false}
+        className="!max-w-[min(1060px,calc(100vw-2rem))] !w-[min(1060px,calc(100vw-2rem))] h-[min(680px,90vh)]"
       >
         {/* Accessible hidden title */}
         <DialogTitle className="sr-only">Einstellungen</DialogTitle>
@@ -114,24 +115,19 @@ export function SettingsModal() {
                     ref={tab === value ? activeRef : undefined}
                     onClick={() => setTab(value)}
                     aria-current={tab === value ? 'page' : undefined}
-                    style={{
-                      background: tab === value ? 'var(--color-marine-800)' : 'transparent',
-                      color: tab === value ? 'var(--color-paper-card)' : 'var(--color-ink-500)',
-                      fontWeight: tab === value ? 600 : 400,
-                      transitionDuration: 'var(--dur-state)',
-                      transitionTimingFunction: 'var(--ease-state)',
-                    }}
                     className="
                       text-left text-[13px] whitespace-nowrap
-                      transition-colors
-                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-marine-500)]
+                      font-medium text-[var(--color-ink-500)] hover:text-[var(--color-ink-900)]
+                      aria-[current=page]:bg-[var(--cl-line)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-ink-900)]
+                      transition-colors duration-[var(--dur-state)] ease-[var(--ease-state)]
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-marine-500)]
 
                       /* desktop */
                       sm:w-[calc(100%-8px)] sm:mx-1 sm:px-4 sm:py-1.5
                       sm:rounded-[var(--radius-default)]
 
                       /* mobile: compact horizontal pill */
-                      px-3 py-2 my-1.5 mx-1 min-h-9 pointer-coarse:min-h-11
+                      px-3 py-2 my-1.5 mx-1 sm:my-0 min-h-9 max-lg:min-h-11 pointer-coarse:min-h-11
                       rounded-[var(--radius-default)]
                     "
                   >
@@ -143,7 +139,7 @@ export function SettingsModal() {
           </nav>
 
           {/* ── Content area ── */}
-          <div className="flex-1 overflow-y-auto p-6 min-w-0 bg-[var(--color-paper-card)]">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6 sm:pt-12 min-w-0 bg-[var(--color-paper-card)]">
             {CONTENT[tab]}
           </div>
         </div>

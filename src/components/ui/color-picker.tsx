@@ -28,7 +28,7 @@ interface Props {
 export function ColorPicker({ value, onChange, palette = CATEGORY_PALETTE, 'aria-label': ariaLabel }: Props) {
   const normalized = value.toUpperCase();
   return (
-    <div className="flex flex-wrap items-center" role="group" aria-label={ariaLabel ?? 'Farbe wählen'}>
+    <div className="flex flex-wrap items-center lg:flex-nowrap" role="group" aria-label={ariaLabel ?? 'Farbe wählen'}>
       {palette.map((c) => {
         const active = c.toUpperCase() === normalized;
         const name = COLOR_NAMES[c.toUpperCase()] ?? c;

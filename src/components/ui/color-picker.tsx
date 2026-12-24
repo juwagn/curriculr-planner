@@ -1,5 +1,19 @@
 import { CATEGORY_PALETTE } from '@/lib/colors';
 
+/** Spoken names for the palette in `@/lib/colors`. */
+const COLOR_NAMES: Record<string, string> = {
+  '#0058A0': 'Marineblau',
+  '#3E8EA8': 'Petrol',
+  '#2F9E8F': 'Türkis',
+  '#4FA373': 'Salbeigrün',
+  '#D9A23B': 'Bernstein',
+  '#D98B5F': 'Terrakotta',
+  '#D46A6A': 'Korallenrot',
+  '#B66A9E': 'Beere',
+  '#8C7B4F': 'Oliv',
+  '#647488': 'Schiefergrau'
+};
+
 interface Props {
   value: string;
   onChange(color: string): void;
@@ -14,37 +28,45 @@ interface Props {
 export function ColorPicker({ value, onChange, palette = CATEGORY_PALETTE, 'aria-label': ariaLabel }: Props) {
   const normalized = value.toUpperCase();
   return (
-    <div className="flex items-center gap-1.5" role="group" aria-label={ariaLabel ?? 'Farbe wählen'}>
+    <div className="flex flex-wrap items-center" role="group" aria-label={ariaLabel ?? 'Farbe wählen'}>
       {palette.map((c) => {
         const active = c.toUpperCase() === normalized;
+        const name = COLOR_NAMES[c.toUpperCase()] ?? c;
         return (
           <button
             key={c}
             type="button"
             onClick={() => onChange(c)}
-            aria-label={c}
+            aria-label={name}
             aria-pressed={active}
-            title={c}
-            className={`w-6 h-6 rounded-full border transition-transform hover:scale-110 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:ring-[var(--color-marine-800)] ${
-              active
-                ? 'ring-2 ring-offset-1 ring-[var(--color-marine-800)] border-transparent'
-                : 'border-[var(--color-ink-200)]'
-            }`}
-            style={{ background: c, transitionDuration: 'var(--dur-state)' }}
-          />
+            title={name}
+            className="group/swatch grid size-9 shrink-0 cursor-pointer place-items-center rounded-full focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:size-11 pointer-coarse:size-11"
+          >
+            <span
+              className={`size-6 rounded-full border transition-transform group-hover/swatch:scale-110 ${
+                active
+                  ? 'border-transparent ring-2 ring-[var(--color-marine-800)] ring-offset-1'
+                  : 'border-[var(--color-ink-200)]'
+              }`}
+              // forced-colors would paint every swatch alike
+              style={{ background: c, transitionDuration: 'var(--dur-state)', forcedColorAdjust: 'none' }}
+            />
+          </button>
         );
       })}
       <label
-        className="relative w-6 h-6 shrink-0 cursor-pointer rounded-full border border-dashed border-[var(--color-ink-200)] grid place-items-center text-[var(--color-ink-500)] text-[13px] leading-none hover:border-[var(--color-marine-700)]"
+        className="group/swatch relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full text-[13px] leading-none text-[var(--color-ink-500)] focus-within:shadow-[var(--cl-focus-ring)] max-lg:size-11 pointer-coarse:size-11"
         title="Eigene Farbe"
       >
-        +
+        <span className="grid size-6 place-items-center rounded-full border border-dashed border-[var(--cl-border)] group-hover/swatch:border-[var(--color-marine-700)]" aria-hidden="true">
+          +
+        </span>
         <input
           type="color"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           aria-label="Eigene Farbe"
-          className="absolute inset-0 opacity-0 cursor-pointer"
+          className="absolute inset-0 size-full cursor-pointer opacity-0"
         />
       </label>
     </div>

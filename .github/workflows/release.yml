@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Release-Text aus dem Changelog
+        run: node scripts/release-notes.mjs "$GITHUB_REF_NAME" > release-notes.md
+      - run: npm ci
+      - run: npm run build
+      - name: Paket bauen
+        run: (cd dist && zip -qr "../curriculr-planner-${GITHUB_REF_NAME#v}.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            curriculr-planner-*.zip
+            release-notes.md
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: GitHub Release anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          prerelease=()
+          case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" curriculr-planner-*.zip --title "$GITHUB_REF_NAME" --notes-file release-notes.md "${prerelease[@]}"

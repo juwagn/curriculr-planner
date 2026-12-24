@@ -69,7 +69,7 @@ export function SettingsModal() {
         <DialogTitle className="sr-only">Einstellungen</DialogTitle>
 
         {/* Mobile header row: reserves space for the close button so it never covers a tab */}
-        <div className="flex h-12 shrink-0 items-center border-b border-[var(--color-ink-200)] px-4 text-[15px] font-semibold sm:hidden" aria-hidden="true">
+        <div className="flex h-14 shrink-0 items-center border-b border-[var(--color-ink-200)] px-4 text-[15px] font-semibold sm:hidden" aria-hidden="true">
           Einstellungen
         </div>
 
@@ -139,7 +139,7 @@ export function SettingsModal() {
           </nav>
 
           {/* ── Content area ── */}
-          <div className="flex-1 overflow-y-auto p-4 sm:p-6 sm:pt-12 min-w-0 bg-[var(--color-paper-card)]">
+          <div className="relative flex-1 overflow-y-auto p-4 sm:p-6 sm:pt-12 min-w-0 bg-[var(--color-paper-card)]">
             {CONTENT[tab]}
           </div>
         </div>

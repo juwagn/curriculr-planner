@@ -119,7 +119,7 @@ function DialogContent({
             )}
             <div
               data-slot="dialog-body"
-              className="flex min-h-0 flex-col gap-4 overflow-y-auto scroll-pb-20 px-4 pt-1 pb-4 *:shrink-0"
+              className="relative flex min-h-0 flex-col gap-4 overflow-y-auto scroll-pb-20 px-4 pt-1 pb-4 *:shrink-0 has-data-[slot=dialog-footer]:pb-0"
             >
               {hasHeader ? items.slice(1) : items}
             </div>
@@ -167,7 +167,9 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap justify-end gap-2 border-t bg-muted px-4 py-3",
+        "sticky bottom-0 z-10 -mx-4 flex flex-wrap justify-end gap-2 border-t bg-muted px-4 py-3",
+        // low windows (high zoom): keep the buttons in one compact row
+        "[@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:*:data-[slot=button]:h-9 [@media(max-height:480px)]:*:data-[slot=button]:px-2 [@media(max-height:480px)]:*:data-[slot=button]:text-xs",
         className
       )}
       {...props}

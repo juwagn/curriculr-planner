@@ -65,19 +65,19 @@ export function HelpModal() {
               ))}
             </nav>
             {/* Tour CTA */}
-            <div className="mr-14 py-1 sm:mr-0 sm:border-t sm:border-[var(--color-ink-200)] sm:p-3">
+            <div className="mr-14 py-1.5 sm:mr-0 sm:border-t sm:border-[var(--color-ink-200)] sm:p-3">
               <button
                 onClick={handleStartTour}
-                className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--radius-default)] bg-[var(--color-marine-800)] px-3 py-2 text-[13px] font-semibold text-[var(--cl-on-primary)] hover:bg-[var(--color-marine-700)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:min-h-11"
+                className="flex min-h-9 w-full items-center justify-center gap-1.5 rounded-[var(--radius-default)] bg-[var(--color-marine-800)] px-3 py-2 text-[12px] font-semibold text-[var(--cl-on-primary)] sm:text-[13px] hover:bg-[var(--color-marine-700)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none max-lg:min-h-11"
               >
-                <Play className="h-4 w-4" aria-hidden="true" /> Geführte Tour starten
+                <Play className="hidden h-4 w-4 sm:block" aria-hidden="true" /> Geführte Tour starten
               </button>
               <p className="mt-1 hidden text-center text-[12px] text-[var(--color-ink-400)] sm:block">~2 Minuten</p>
             </div>
           </div>
 
           {/* Content area */}
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 sm:pr-14">
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6 sm:pr-14">
             {activeSection === 'start' && <SectionStart />}
             {activeSection === 'events' && <SectionEvents />}
             {activeSection === 'views' && <SectionViews />}

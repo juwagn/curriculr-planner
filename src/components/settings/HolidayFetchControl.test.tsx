@@ -75,3 +75,22 @@ describe('HolidayFetchControl', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe('HolidayFetchControl: Übernehmen', () => {
+  it('behält inzwischen ergänzte Ferien und speichert das abgerufene Bundesland', async () => {
+    fetchMock.mockResolvedValue([
+      { id: 'a1', label: 'Herbstferien', start: '2026-10-12', end: '2026-10-24', type: 'ferien', source: 'api' }
+    ]);
+    const onApply = vi.fn();
+    const props = { stateCode: 'DE-NW', from: '2026-08-10', to: '2027-07-15', onApply };
+    const { rerender } = render(<HolidayFetchControl {...props} holidays={manual} />);
+    await userEvent.click(screen.getByRole('button', { name: /abrufen/i }));
+    await screen.findByText(/gefunden/i);
+    rerender(<HolidayFetchControl {...props} holidays={[...manual, { ...manual[0], id: 'm2', label: 'Brückentag' }]} />);
+    await userEvent.click(screen.getByRole('combobox', { name: 'Bundesland' }));
+    await userEvent.click(screen.getByRole('option', { name: 'Bayern' }));
+    await userEvent.click(screen.getByRole('button', { name: /übernehmen/i }));
+    expect(onApply.mock.calls[0][0].map((h: Holiday) => h.id)).toEqual(['m1', 'm2', 'a1']);
+    expect(onApply.mock.calls[0][1]).toBe('DE-NW');
+  });
+});

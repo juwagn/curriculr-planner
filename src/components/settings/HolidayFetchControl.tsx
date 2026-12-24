@@ -20,7 +20,9 @@ interface Props {
 }
 
 interface Pending {
-  merged: Holiday[];
+  fetched: Holiday[];
+  /** The state it was fetched for; the selection may have changed since. */
+  stateCode: string;
   ferien: number;
   feiertage: number;
 }
@@ -50,9 +52,9 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
         setNothingFound(true);
         return;
       }
-      const merged = mergeFetchedHolidays(holidays, fetched);
       setPending({
-        merged,
+        fetched,
+        stateCode: selected,
         ferien: fetched.filter((h) => h.type === 'ferien').length,
         feiertage: fetched.filter((h) => h.type === 'feiertag').length
       });
@@ -72,7 +74,9 @@ export function HolidayFetchControl({ stateCode, from, to, holidays, onApply }: 
 
   const handleConfirm = () => {
     if (!pending) return;
-    onApply(pending.merged, selected);
+    // Merge now, not when fetching: rows may have been added in the meantime.
+    onApply(mergeFetchedHolidays(holidays, pending.fetched), pending.stateCode);
+    setSelected(pending.stateCode);
     setPending(null);
   };
 

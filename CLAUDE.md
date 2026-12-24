@@ -82,13 +82,14 @@ Pure, framework-agnostic, TDD'd:
 
 ### Editor views
 `Editor.tsx` switches between two `viewMode`s: `WeekTable` (rows = school
-weeks, cols = Mo-Fr, notes column right — Konverter-style, default) and
+weeks, cols = Mo-Fr plus one Sa/So column, notes column right, default) and
 `YearGrid` (months × days matrix, `viewMode === 'year'`). All write through the
 same `planner` mutators. Drag-end is shared via `useEditorDragEnd.ts`
 (`handleEditorDragEnd`) across `WeekTable` + `YearGrid` — handles event move,
 resize-end, and template drop.
 
-`WeekTable` is the quarter-level surface, `YearGrid` the year overview. Any
+`WeekTable` is the quarter-level surface, `YearGrid` the year overview. Below
+1024 px they render the lists `WeekAgenda` and `YearAgenda` instead. Any
 persisted `viewMode` other than `'year'` loads as `'table'` (`stores/ui.ts`).
 
 Also in the editor: Termin-Vorlagen (`TemplatesSidebar` drag/click-to-place +
@@ -102,7 +103,7 @@ toolbar; Ctrl+Z / Ctrl+Shift+Z).
 - `src/lib/login-binding.ts` — PKCE verifier (sessionStorage only) that ties a login to the tab that started it. `startIservLogin` sends the `challenge`; `App.tsx` calls `takeVerifier()` on return. Never start or finish a login without it.
 - `src/lib/wp-sync.ts` — all WP REST calls send `Authorization: Bearer <app-token>`. `fetchLatestRevision()` polls for presence (60s interval via `usePresence` hook).
 - `vite.config.ts` — CSP meta tag injected at build time. Update if new external origins are added.
-- `src/components/settings/InfoTab.tsx` — Datenschutz-Abschnitt in InfoTab — legally required, do not remove.
+- `src/components/settings/InfoTab.tsx` — section „Datenschutz und Entwicklung mit KI“ — legally required, do not remove. Keep it in step with `DATENSCHUTZ.md`.
 
 ### Path alias
 `@/*` → `src/*` (configured in `vite.config.ts`, `vitest.config.ts`,
@@ -118,9 +119,9 @@ toolbar; Ctrl+Z / Ctrl+Shift+Z).
   `public/`. **Never hardcode brand hex in components** — use
   `var(--color-marine-800)`, `text-[var(--color-ink-500)]`, etc.
 - Design refs: [DESIGN.md](DESIGN.md), [DESIGN.json](DESIGN.json),
-  [PRODUCT.md](PRODUCT.md). Where they differ from
-  `.claude/rules/curriculr/10-design.md` (marine header, uppercase labels, 📝,
-  11 px text), follow the rule file, as the code does.
+  [PRODUCT.md](PRODUCT.md). Where DESIGN.md/DESIGN.json differ from
+  `.claude/rules/curriculr/10-design.md` (marine header, uppercase labels, 📝),
+  follow the rule file, as the code does.
 - Design-Spec: [docs/superpowers/specs/2026-05-26-curriculr-planner-design.md](docs/superpowers/specs/2026-05-26-curriculr-planner-design.md)
 - v1.0 Plan: [docs/superpowers/plans/2026-05-26-curriculr-planner-v1.0.md](docs/superpowers/plans/2026-05-26-curriculr-planner-v1.0.md)
 

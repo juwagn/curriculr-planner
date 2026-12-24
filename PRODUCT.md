@@ -14,13 +14,13 @@ product
 
 ## Product Purpose
 
-Curriculr Planner ersetzt das traditionelle Word-Halbjahresplan-Dokument durch ein digitales Tool, das Schulwochen, Quartale, Ferien und Termin-Kategorien als erste Bürger versteht. Es exportiert nach ICS (Standard-Kalender, Curriculr-WP-Plugin) und Excel (Rundtrip mit bestehendem Konverter).
+Curricu:lr Planer ersetzt das traditionelle Word-Halbjahresplan-Dokument durch ein digitales Tool, das Schulwochen, Quartale, Ferien und Termin-Kategorien als erste Bürger versteht. Es exportiert nach ICS (Standard-Kalender, WordPress-Plugin Curricu:lr Terminplan) und Excel (nur Ausgabe, im Format des Terminplan-Konverters).
 
 **Erfolg sieht so aus:**
 - Schulleitung erstellt in unter 30 Minuten einen leeren Jahresplan inkl. Ferien, Quartale und Kategorien.
 - 100+ Termine pro Schuljahr werden ohne Frust gepflegt (Drag-Drop, Kategorie-Auto-Match, Anmerkungen pro Schulwoche).
 - ICS-Export landet ohne Nachbearbeitung im IServ und im WP-Plugin.
-- Kein Datenverlust bei Browser-Crash oder Geräte-Wechsel (LocalStorage + JSON-Backup, später Cloud-Sync).
+- Kein Datenverlust bei Browser-Crash oder Geräte-Wechsel (Browser-Speicher, JSON-Backup, freiwillig WordPress der Schule).
 - Schulleitung empfiehlt das Tool an andere Schulen weiter, weil es "endlich für Schule gemacht" ist.
 
 ## Brand Personality
@@ -35,11 +35,11 @@ Erste Begegnung soll vermitteln: *"Endlich ein Tool, das für Schule gemacht ist
 
 ## Anti-references
 
-**Was Curriculr Planner explizit NICHT sein soll:**
+**Was Curricu:lr Planer explizit NICHT sein soll:**
 
 - **Google Calendar / Outlook** (generischer Termin-Kalender). Schul-Kontext ist anders: Schulwochen sind das primäre Ordnungsprinzip, nicht Kalenderwochen oder Monate. Ferien sind nicht "leere Tage", sondern strukturelle Marker. Kategorien sind schul-spezifisch (Konferenz, Elternabend, Wandertag, KAoA), nicht Free-Text-Labels.
 
-- **SAP / IServ / Logineo** (bürokratische Verwaltungs-Software). Kein Behörden-Look, keine 90er-Jahre-Borders, keine grauen Tabellen mit 11px Text, kein Information-Overload, kein "Speichern unter ID 234567"-Verhalten. Schulleitung kennt diese Tools und mag sie nicht.
+- **SAP / IServ / Logineo** (bürokratische Verwaltungs-Software). Kein Behörden-Look, keine 90er-Jahre-Borders, keine grauen Tabellen mit winzigem Text, kein Information-Overload, kein "Speichern unter ID 234567"-Verhalten. Schulleitung kennt diese Tools und mag sie nicht.
 
 - **Word-Halbjahresplan / Excel-Tabelle** (Status quo). Tool muss spürbaren Mehrwert ab erster Sekunde liefern: Schulwochen werden automatisch berechnet (nicht manuell durchnummeriert), Termine sind verschiebbar (nicht ausschneiden/einfügen), Kategorie-Farben sind konsistent (nicht jedes Mal neu eingefärbt), Export ist Ein-Klick (nicht Copy-Paste in andere Tools).
 
@@ -49,15 +49,19 @@ Erste Begegnung soll vermitteln: *"Endlich ein Tool, das für Schule gemacht ist
 
 ## Design Principles
 
-1. **Schul-DNA, nicht Kalender-DNA.** Schulwochen, Quartale, Ferien sind die primäre Struktur, nicht aufgepfropft auf einen generischen Kalender. Wenn eine Standard-Kalender-Konvention der Schul-Realität widerspricht, gewinnt die Schul-Realität (Beispiel: Wochenenden ausgeblendet, weil schulisch irrelevant).
+1. **Schul-DNA, nicht Kalender-DNA.** Schulwochen, Quartale, Ferien sind die primäre Struktur, nicht aufgepfropft auf einen generischen Kalender. Wenn eine Standard-Kalender-Konvention der Schul-Realität widerspricht, gewinnt die Schul-Realität (Beispiel: Samstag und Sonntag teilen sich eine schmale Spalte, weil dort nur wenige Schultermine liegen).
 
 2. **Sichtbarer Mehrwert ab erster Sekunde.** Jedes Detail, das Word/Excel nicht kann, ist offensichtlich: SW-Nummern in der linken Spalte, Ferien als Schraffur, Drag-Drop-Cursor beim Hover, Kategorie-Farben im Termin-Block, "Gespeichert"-Status im Header. Kein verstecktes Feature, das man erst entdecken muss.
 
-3. **Lesbarkeit vor Dichte.** Schulleitung liest am 22" Monitor mit Lesebrille zwischen zwei Konferenzen. Großzügige Typografie (Inter 13px+ für Body), hohe Kontraste (Curriculr-900 auf Weiß ≈ 12:1), klickbare Flächen min 36px. Lieber zwei Screens scrollen als Mini-Text in einen Screen quetschen.
+3. **Lesbarkeit vor Dichte.** Schulleitung liest am 22" Monitor mit Lesebrille zwischen zwei Konferenzen. Großzügige Typografie (Inter, Text 15 px, nichts unter 12 px), hohe Kontraste, Klickflächen mindestens 36 px, bei Touch 44 px. Lieber zwei Screens scrollen als Mini-Text in einen Screen quetschen.
 
-4. **Sachlich-souveräne Sprache.** Deutsch, formell-höflich, präzise Verben. Aktionen heißen wie sie wirken ("Plan erstellen", "Termin löschen", "Schulwochen neu berechnen"). Fehler werden direkt benannt, ohne Beschönigung oder Schuldzuweisung. Keine Marketing-Adjektive ("smart", "intuitive", "powerful"). Keine Emojis im UI-Chrome (📝 für Notiz-Icon erlaubt, weil semantisch und etabliert).
+4. **Sachlich-souveräne Sprache.** Deutsch, formell-höflich, präzise Verben. Aktionen heißen wie sie wirken ("Plan erstellen", "Termin löschen", "Schulwochen neu berechnen"). Fehler werden direkt benannt, ohne Beschönigung oder Schuldzuweisung. Keine Marketing-Adjektive ("smart", "intuitive", "powerful"). Keine Emojis in der Oberfläche, auch nicht als Symbolersatz. Symbole kommen aus Lucide.
 
 5. **Verlässlichkeit demonstrieren.** Schulleitung gibt 100+ Termine ein, davon hängt das Schul-Jahr ab. Tool zeigt aktiv: Auto-Save-Status (Header-Indikator), JSON-Backup als Selbstschutz, explizite Bestätigung vor destruktiven Aktionen (Termin löschen, Plan löschen). Nichts darf unbemerkt verloren gehen, und das Tool macht das sichtbar.
+
+## Datenklasse
+
+**Datenklasse 1:** Termine, Gruppen sowie Namen oder Kürzel von Lehrkräften. Schülerdaten und alles aus den Klassen 2 und 3 sind nicht vorgesehen. Speicherorte und Verbindungen beschreibt [DATENSCHUTZ.md](DATENSCHUTZ.md).
 
 ## Dichte
 
@@ -65,14 +69,17 @@ Erste Begegnung soll vermitteln: *"Endlich ein Tool, das für Schule gemacht ist
 
 ## Accessibility & Inclusion
 
-**Pragmatischer Ansatz** — kein formaler WCAG-Audit, kein BITV-2.0-Zertifikat angestrebt. Fokus auf reale Nutzbarkeit für die Zielgruppe (45–60 Jahre, durchschnittliche IT-Erfahrung, gemischte Sehfähigkeit).
+**Ziel: WCAG 2.1 AA.** Maßgeblich sind die Regeln in `.claude/rules/curriculr/10-design.md`. Eine Zertifizierung ist nicht geplant.
 
 **Konkrete Anforderungen:**
-- Text-Kontrast min 4.5:1 (WCAG AA Body), bei UI-Chrome 3:1
-- Schrift min 13px für Body, 11px nur für Sekundär-Labels (Datum-Ranges, Hilftexte)
-- Alle interaktiven Elemente per Tab-Tastatur erreichbar, sichtbarer Focus-Ring (`--shadow-focus`)
-- Maus + Tastatur als gleichwertige Eingabe-Pfade (Drag-Drop hat Tastatur-Alternative via Modal-Edit)
-- `prefers-reduced-motion` respektieren (Hover-Lift-Animationen abschalten)
-- Keine reine Farb-Information (Kategorie-Farben immer mit Label kombiniert, Highlight-Termine immer mit zusätzlichem visuellem Marker wie Border + BG)
+- Kontrast: Text mindestens 4,5 : 1, Bedienelemente und große Schrift mindestens 3 : 1
+- Schrift: Text 15 px, nichts unter 12 px
+- Alles per Tastatur erreichbar, sichtbarer Fokus (`--cl-focus-ring`), Fokus kehrt nach Dialogen zurück
+- Ziehen mit der Maus hat immer eine Alternative per Tastatur oder Dialog
+- Meldungen und Zustände sind für Vorlese-Programme ausgezeichnet
+- `prefers-reduced-motion` und `forced-colors` werden respektiert
+- Keine Information nur über Farbe: Kategorien tragen Text oder Kürzel mit Legende, Konflikte ein Symbol
 
-**Nicht im Scope:** Screen-Reader-Tuning (ARIA-Live-Regions, Landmark-Roles über shadcn-Defaults hinaus), High-Contrast-Mode, RTL-Sprachen.
+## Ausnahmen
+
+- **Dunkelmodus:** noch nicht umgesetzt, die Oberfläche ist fest auf hell gestellt. Grund: Kategoriefarben, Ferien-Schraffur und Ausdruck brauchen eigene, geprüfte dunkle Werte. Der Dunkelmodus ist als eigenes Paket geplant.

@@ -19,8 +19,8 @@ Curricu:lr betreibt keine Server. Der Planer läuft im Browser. Er nutzt keine A
 | Pläne mit Terminen, Notizen, Kategorien, Gruppen, Vorlagen, Schulname und Schulinfos | `localStorage` dieses Browsers | Bis Sie den Plan oder die Browserdaten löschen |
 | WordPress-Adresse, Verknüpfungen, zuletzt bekannte Version, Kalender-Links | `localStorage` dieses Browsers | Bis Sie den Plan oder alle lokalen Daten löschen |
 | Ansicht und Zeilenhöhe | `localStorage` dieses Browsers | Bis Sie alle lokalen Daten löschen |
-| Anmeldung: App-Token, IServ-Kennung, Anzeigename, freigegebene Gruppen | `sessionStorage` dieses Tabs | Bis zum Abmelden, Ablauf oder Schließen des Tabs |
-| Einmaliger Prüfwert der laufenden Anmeldung | `sessionStorage` dieses Tabs | Bis zum Abschluss der Anmeldung oder Schließen des Tabs |
+| Anmeldung: App-Token, Ablaufzeit, WordPress-Adresse der Anmeldung, IServ-Kennung, Anzeigename, freigegebene Gruppen | `sessionStorage` dieses Tabs | Bis zum Abmelden, Ablauf oder Schließen des Tabs |
+| Einmaliger Prüfwert und WordPress-Adresse der laufenden Anmeldung | `sessionStorage` dieses Tabs | Bis zum Abschluss der Anmeldung oder Schließen des Tabs |
 | Heruntergeladene Dateien (JSON, ICS, Excel, PDF) | Download-Ordner oder gewählter Ablageort | Bis Sie die Dateien löschen |
 
 Wer Zugang zum selben Browser-Profil hat, kann die lokalen Pläne öffnen.

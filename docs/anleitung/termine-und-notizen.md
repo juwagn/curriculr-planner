@@ -11,7 +11,7 @@ Schreiben Sie nichts Vertrauliches in Titel, Standort, Bemerkung oder Notizen. N
 
 1. Klicken Sie in der Ansicht **Tabelle** auf den gewünschten Tag. Alternativ wählen Sie **Termin anlegen**.
 2. Geben Sie den **Titel** ein. Ein bekanntes Stichwort wählt die Kategorie vor.
-3. Prüfen Sie **Startdatum** und **Endedatum**. Ändern Sie den Beginn, wandert das Ende mit.
+3. Prüfen Sie **Startdatum** und **Enddatum**. Ändern Sie den Beginn, wandert das Ende mit.
 4. Entfernen Sie für Uhrzeiten den Haken bei **Ganztägig**. Tragen Sie **Startzeit** und **Endzeit** ein.
 5. Prüfen Sie die **Kategorie**.
 6. Ergänzen Sie bei Bedarf **Standort**, **Bemerkung** und **Gruppen**.

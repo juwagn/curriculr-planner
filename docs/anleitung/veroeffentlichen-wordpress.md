@@ -28,11 +28,18 @@ Mit dieser Verbindung arbeiten mehrere Personen am selben Plan. Außerdem stellt
 ## Plan senden
 
 1. Klicken Sie in der Kopfzeile auf **Veröffentlichen**.
-2. Wählen Sie die Sichtbarkeit. Ohne Auswahl bleibt sie unverändert.
+2. Wählen Sie die Stufe. Ohne Auswahl bleibt sie unverändert.
 3. Klicken Sie auf **Jetzt veröffentlichen →**.
 
 Die Stufen heißen **Entwurf**, **Intern** und **Öffentlich**. Ein neuer Plan beginnt als **Entwurf**.
-Der Planer hebt die Stufe nur an, jeweils um einen Schritt. Zum Zurückstufen wenden Sie sich an die WordPress-Administration.
+Sie können die Stufe um einen Schritt anheben oder beliebig zurückstufen.
+
+Die Stufe ist nur eine Kennzeichnung. Für jeden gesendeten Plan gilt:
+
+- Alle Berechtigten sehen im Planer jeden gesendeten Stand.
+- Wer einen Kalender-Link hat, erhält die gesendeten Termine.
+- Der Plan kann auf der Schulwebsite erscheinen.
+- Notizen und Orte werden mitgesendet.
 
 Der Planer sendet nichts von selbst. Veröffentlichen Sie nach Änderungen erneut.
 
@@ -42,7 +49,7 @@ Der Planer sendet nichts von selbst. Veröffentlichen Sie nach Änderungen erneu
 2. Setzen Sie Haken bei Gruppen, die einen eigenen Kalender erhalten. Möglich sind höchstens sieben.
 3. Klicken Sie auf **Kalender einrichten →**.
 4. Kopieren Sie den gewünschten Link mit **Kopieren**. Fehlt der Link noch, veröffentlichen Sie den Plan zuerst.
-5. Geben Sie den Link nur dienstlich weiter.
+5. Geben Sie den Link nur an Personen weiter, die alle Termine sehen dürfen.
 
 Die Einrichtung in IServ und auf dem Smartphone beschreibt die [Anleitung zum Kalender-Abo](../kalender-abo-anleitung.md).
 
@@ -91,13 +98,15 @@ Dafür brauchen Sie Zugang zur WordPress-Administration.
 
 ## So prüfen Sie, ob es funktioniert
 
-1. Nach dem Senden erscheint „Plan an WordPress gesendet.“ oder „Plan veröffentlicht.“
+1. Nach dem Senden erscheint „Plan an WordPress gesendet.“
 2. Die Kopfzeile zeigt die Stufe und die Version, zum Beispiel **Öffentlich · v3**.
 3. Ein Klick auf die Stufe zeigt, wer zuletzt gespeichert hat.
 
 ## Häufige Probleme
 
 - **„Zuerst WordPress-Adresse eintragen.“** Tragen Sie die Adresse mit `https://` ein.
+- **„Anmeldung fehlgeschlagen.“** Prüfen Sie die Adresse genau, auch mit oder ohne „www.“.
+- **„Die WordPress-Adresse hat sich geändert.“** Melden Sie sich an der neuen Adresse an.
 - **„Diese Anmeldung wurde nicht in diesem Tab begonnen.“** Wählen Sie **Mit IServ anmelden** erneut und bleiben Sie im selben Tab.
 - **„Ihre Sitzung ist abgelaufen oder ungültig.“** Melden Sie sich erneut an. Ihr Plan auf dem Gerät bleibt erhalten.
 - **„Sie haben keine Berechtigung für die Pläne auf WordPress.“** Ihr Konto braucht eine freigegebene Gruppe. Fragen Sie die Schulleitung.

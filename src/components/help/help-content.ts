@@ -53,7 +53,7 @@ export const HELP_SECTIONS: HelpSectionContent[] = [
       {
         title: 'Termin-Formular',
         paragraphs: [
-          'Pflicht sind **Titel**, **Startdatum**, **Endedatum** und **Kategorie**. Für Uhrzeiten den Haken bei **Ganztägig** entfernen.',
+          'Pflicht sind **Titel**, **Startdatum**, **Enddatum** und **Kategorie**. Für Uhrzeiten den Haken bei **Ganztägig** entfernen.',
           'Freiwillig sind **Standort**, **Bemerkung** und **Gruppen**. Schreiben Sie nichts Vertrauliches hinein.',
           'Ein Klick auf einen Termin öffnet ihn zum Bearbeiten oder Löschen.'
         ]
@@ -275,7 +275,8 @@ export const HELP_SECTIONS: HelpSectionContent[] = [
       {
         title: 'Veröffentlichen',
         paragraphs: [
-          '**Veröffentlichen** in der Kopfzeile öffnet die Auswahl der Sichtbarkeit. Erst **Jetzt veröffentlichen →** sendet den Plan.',
+          '**Veröffentlichen** in der Kopfzeile öffnet den Dialog **Plan veröffentlichen**. Erst **Jetzt veröffentlichen →** sendet den Plan.',
+          'Die Stufe **Entwurf**, **Intern** oder **Öffentlich** ist eine Kennzeichnung. Alle Berechtigten sehen jeden gesendeten Stand. Der Plan kann auf der Schulwebsite erscheinen.',
           'Spätere Änderungen erreichen WordPress erst, wenn Sie erneut veröffentlichen.',
           'Senden Sie nur Inhalte, die alle Berechtigten sehen dürfen. Schreiben Sie nichts Vertrauliches in Titel, Ort oder Notizen.',
           'Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen.'

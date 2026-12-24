@@ -33,6 +33,7 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 **WordPress und Dokumentation**
 - **Plan auf WordPress gelöscht:** Sie können ihn neu anlegen oder die Verknüpfung lösen.
+- **Stufe zurücksetzen:** Beim Veröffentlichen lässt sich auch eine niedrigere Stufe wählen.
 - **Anleitungen:** Neu sind eine Kurzanleitung, ausführliche Anleitungen und eine Handreichung für Schulleitungen. Eine Datenschutzbeschreibung und eine Liste fremder Bestandteile liegen bei.
 
 ### Geändert
@@ -44,6 +45,10 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 - **Start:** Ein Plan öffnet im aktuellen Quartal. Demo und Tour verwenden einen vorhandenen Demo-Plan weiter.
 - **Konfliktdialog:** Er nennt die Folgen jeder Auswahl und bietet ein Backup an.
 - **ICS-Import:** Die Rückmeldung nennt die Zahl der Termine, auch derer außerhalb des Schuljahres.
+- **Stufen beim Veröffentlichen:** Der Dialog erklärt, wer einen gesendeten Plan erhält. **Entwurf**, **Intern** und **Öffentlich** sind Kennzeichnungen.
+- **Kalender-Links:** Ein Hinweis nennt, an wen Sie Links weitergeben können.
+- **JSON-Backup:** Der Import nimmt Dateien bis 10 MB an.
+- **WordPress-Adresse:** Der Planer ergänzt `https://`. Nach einem Wechsel der Adresse melden Sie sich neu an.
 - **WordPress-Verbindung:** Adresse und Schuljahr-Schlüssel gelten erst nach Verlassen des Feldes oder mit der Eingabetaste.
 - **Gruppen:** Sie werden ohne Dubletten und ohne überflüssige Leerzeichen gespeichert.
 - **Gestaltung:** Farben, Schrift, Logo und Symbole folgen dem Curricu:lr-Designpaket. Rahmenflächen sind hell und flach, Marine kennzeichnet Hauptaktion, Auswahl und Daten.
@@ -75,8 +80,10 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 **WordPress**
 - Das Laden ersetzt keinen lokalen Stand mehr ohne Rückfrage, auch nicht beim Start.
 - Nach **Server-Stand laden** erscheint beim nächsten Senden nicht erneut der Konfliktdialog.
-- Die gewählte Sichtbarkeit bleibt nach einem Konflikt erhalten. Der Hinweis auf eine neuere Version erscheint wieder.
+- Die gewählte Stufe bleibt nach einem Konflikt erhalten. Der Hinweis auf eine neuere Version erscheint wieder.
 - Meldungen unterscheiden abgelaufene Sitzung und fehlende Berechtigung. Nach einem Fehler bleibt das Veröffentlichen bedienbar.
+- Der Plan auf dem Gerät erscheint beim Start sofort, auch wenn WordPress nicht antwortet. Dauert eine Anfrage zu lange, erscheint eine Meldung.
+- Umlaute im Namen der angemeldeten Person werden richtig angezeigt. Meldungen zur Anmeldung nennen den Grund auf Deutsch.
 - Nach einem Wechsel von Adresse oder Schlüssel überschreibt der Planer keinen fremden Plan.
 - Das Löschen eines Plans entfernt auch Verknüpfung und Kalender-Links. Nach Abmelden oder Schließen öffnet sich kein Plan nachträglich.
 
@@ -91,6 +98,7 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 - Der Info-Dialog führt keinen eigenen Änderungsverlauf mehr. Er verlinkt stattdessen dieses Dokument.
 
 ### Sicherheit
+- Anmeldung und Verbindung zu WordPress sind überarbeitet. Nach dem Update ist eine neue Anmeldung nötig.
 - Die Anmeldung mit IServ wird in dem Browser-Tab abgeschlossen, in dem sie begonnen wurde. Sonst bittet eine Meldung um eine erneute Anmeldung.
 - Die mitgelieferten Bibliotheken sind aktualisiert. Den Excel-Export übernimmt eine kleinere, gepflegte Bibliothek.
 

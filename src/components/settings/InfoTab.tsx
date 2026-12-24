@@ -70,7 +70,7 @@ export function InfoTab() {
             Ansichtseinstellungen, WordPress-Adresse, Verknüpfungen und Kalender-Links.
           </p>
           <p>
-            Die Anmeldung liegt im <code>sessionStorage</code>, bis Sie sich abmelden oder den Tab schließen.
+            Die Anmeldung liegt mit der zugehörigen WordPress-Adresse im <code>sessionStorage</code>, bis Sie sich abmelden oder den Tab schließen.
             IServ-Passwörter erhält der Planer nicht.
           </p>
         </Topic>

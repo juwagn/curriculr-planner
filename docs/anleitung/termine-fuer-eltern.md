@@ -15,10 +15,9 @@ Senden Sie nur Inhalte, die alle Berechtigten sehen dürfen. Schreiben Sie nicht
 3. Klicken Sie auf **Speichern**.
 4. Wiederholen Sie das für alle Termine, die Eltern betreffen.
 5. Klicken Sie in der Kopfzeile auf **Veröffentlichen**.
-6. Prüfen Sie die Sichtbarkeit. Für die Schul-Website brauchen Sie die Stufe **Öffentlich**.
-7. Klicken Sie auf **Jetzt veröffentlichen →**.
+6. Klicken Sie auf **Jetzt veröffentlichen →**.
 
-Ein Plan mit der Stufe **Entwurf** wird zuerst **Intern**. Veröffentlichen Sie danach ein zweites Mal und wählen Sie **Öffentlich**.
+Die Stufe ist nur eine Kennzeichnung. Der Plan kann bei jeder Stufe auf der Schul-Website erscheinen.
 
 ## Gruppe und Kategorie
 
@@ -29,13 +28,13 @@ Ein Plan mit der Stufe **Entwurf** wird zuerst **Intern**. Veröffentlichen Sie 
 ## So prüfen Sie, ob es funktioniert
 
 1. Öffnen Sie den Termin erneut. Bei **Gruppen** ist **Eltern** angehakt.
-2. In der Kopfzeile steht die Stufe **Öffentlich**.
+2. In der Kopfzeile steht neben der Stufe eine neue Version, zum Beispiel **v3**.
 3. Öffnen Sie die Eltern-Ansicht auf der Schul-Website. Der Termin steht dort am richtigen Tag.
 
 ## Häufige Probleme
 
 - **Der Termin fehlt auf der Website.** Prüfen Sie, ob Sie nach dem Speichern erneut veröffentlicht haben.
-- **Der Termin fehlt trotz Veröffentlichung.** Prüfen Sie die Gruppe **Eltern** und die Stufe. Lassen Sie den Seiten-Cache leeren.
+- **Der Termin fehlt trotz Veröffentlichung.** Prüfen Sie die Gruppe **Eltern**. Lassen Sie den Seiten-Cache leeren.
 - **In der Kopfzeile steht Mit IServ anmelden.** Melden Sie sich an. Danach erscheint **Veröffentlichen**.
 - **In der Kopfzeile steht Nicht verbunden.** Richten Sie zuerst die [Verbindung](veroeffentlichen-wordpress.md) ein.
 - **Es erscheint „Diese Anmeldung wurde nicht in diesem Tab begonnen“.** Wählen Sie **Mit IServ anmelden** erneut. Bleiben Sie im selben Browser-Tab.

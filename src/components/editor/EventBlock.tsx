@@ -41,7 +41,7 @@ export function EventBlock({ event, category, segmentDate, cellDate, onClick, co
     setNodeRef: setResizeNodeRef
   } = useDraggable({
     id: `resize:${event.id}:${segmentDate}`,
-    data: { type: 'resize-end', eventId: event.id }
+    data: { type: 'resize-end', eventId: event.id, cellDate }
   });
 
   const roundLeft = pos === 'start' || pos === 'single';

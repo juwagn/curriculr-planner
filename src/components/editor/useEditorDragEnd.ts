@@ -1,6 +1,7 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { usePlannerStore } from '@/stores/planner';
+import { isWeekend } from '@/lib/schoolweeks';
 import { placeTemplateAt } from './placement';
 
 const TEMPLATE_PREFIX = 'template:';
@@ -46,7 +47,8 @@ export function handleEditorDragEnd(e: DragEndEvent): void {
     const id = activeData.eventId;
     if (!id) return;
     const ev = doc.events.find((x) => x.id === id);
-    if (!ev) return;
+    // Within its own cell nothing changes; the weekend cell would otherwise cut Sunday off.
+    if (!ev || dropIso === activeData.cellDate) return;
     const clamped = dropIso < ev.start ? ev.start : dropIso;
     if (clamped !== ev.end) updateEvent(id, { end: clamped });
     return;
@@ -58,7 +60,10 @@ export function handleEditorDragEnd(e: DragEndEvent): void {
   const ev = doc.events.find((x) => x.id === id);
   if (!ev || dropIso === activeData.cellDate) return;
   // The grabbed day lands on the drop day; the rest of the event moves along.
-  const days = differenceInCalendarDays(parseISO(dropIso), parseISO(activeData.segmentDate ?? ev.start));
+  // From weekend to weekend cell (both stand for Saturday) Sunday stays Sunday.
+  const { cellDate, segmentDate = ev.start } = activeData;
+  const from = cellDate && isWeekend(cellDate) && isWeekend(dropIso) ? cellDate : segmentDate;
+  const days = differenceInCalendarDays(parseISO(dropIso), parseISO(from));
   if (days === 0) return;
   const shift = (iso: string) => format(addDays(parseISO(iso), days), 'yyyy-MM-dd');
   updateEvent(id, { start: shift(ev.start), end: shift(ev.end) });

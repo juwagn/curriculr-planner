@@ -16,7 +16,7 @@ const range = (start: string, end: string) =>
 
 interface MonthProps {
   month: MonthRow;
-  /** Everything that starts in this month (or, in the first month, before it). */
+  /** Everything that touches this month. */
   entries: { start: string; event?: PlanEvent; holiday?: Holiday }[];
   categories: Map<string, Category>;
   weekLabel(iso: string): string | null;
@@ -108,7 +108,7 @@ export function YearAgenda() {
         <Month
           key={month.key}
           month={month}
-          entries={all.filter((x) => x.start.slice(0, 7) === month.key || (month.key === first && x.start < first && x.end >= first))}
+          entries={all.filter((x) => x.start.slice(0, 7) <= month.key && (x.end < x.start ? x.start : x.end).slice(0, 7) >= month.key)}
           categories={new Map(doc.categories.map((c) => [c.id, c]))}
           weekLabel={weekLabel}
           createAt={month.key === first ? firstSchoolDay : month.days[0]}

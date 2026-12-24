@@ -105,4 +105,22 @@ describe('handleEditorDragEnd event moves', () => {
     drop('2026-08-30', '2026-08-31', '2026-08-29');
     expect(event().start).toBe('2026-08-31');
   });
+
+  it('keeps Sunday a Sunday between weekend cells', () => {
+    setup('2026-08-30', '2026-08-30');
+    drop('2026-08-30', '2026-09-05', '2026-08-29');
+    expect(event()).toMatchObject({ start: '2026-09-06', end: '2026-09-06' });
+  });
+
+  it('does not shorten a weekend event resized within its own cell', () => {
+    setup('2026-08-29', '2026-08-30');
+    const resize = (target: string) => handleEditorDragEnd({
+      active: { id: 'resize:e1:2026-08-29', data: { current: { type: 'resize-end', eventId: 'e1', cellDate: '2026-08-29' } } },
+      over: { id: `cell:${target}`, data: { current: { type: 'cell', iso: target } } }
+    } as unknown as DragEndEvent);
+    resize('2026-08-29');
+    expect(event().end).toBe('2026-08-30');
+    resize('2026-09-01');
+    expect(event().end).toBe('2026-09-01');
+  });
 });

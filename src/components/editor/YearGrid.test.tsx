@@ -128,4 +128,16 @@ describe('YearGrid below 1024 px', () => {
     await userEvent.click(event);
     expect(useUiStore.getState().eventModalState).toMatchObject({ mode: 'edit', eventId: 'e1' });
   });
+
+  it('repeats entries that span several months in each of them', () => {
+    const doc = usePlannerStore.getState().doc!;
+    doc.events.push({ id: 'long', title: 'Praktikum', start: '2026-09-28', end: '2026-11-06', allDay: true, categoryId: doc.categories[0].id, groups: [] });
+    doc.schoolyear.holidays = [{ id: 'w', label: 'Weihnachtsferien', start: '2026-12-23', end: '2027-01-06', type: 'ferien' }];
+    vi.stubGlobal('matchMedia', vi.fn((media: string) => ({ matches: true, media, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+    render(<DndContext><YearGrid /></DndContext>);
+    const inMonth = (name: string) => within(screen.getByRole('region', { name }));
+    for (const m of ['September 2026', 'Oktober 2026', 'November 2026']) expect(inMonth(m).getByText('Praktikum')).toBeInTheDocument();
+    expect(inMonth('Dezember 2026').queryByText('Praktikum')).toBeNull();
+    for (const m of ['Dezember 2026', 'Januar 2027']) expect(inMonth(m).getByText('Weihnachtsferien')).toBeInTheDocument();
+  });
 });

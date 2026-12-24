@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
-import { buildPrintModel } from './print-model';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { buildPrintModel, type PrintModel, type PrintWeekRow } from './print-model';
+import { createDemoDoc } from './demo';
 import type { PlannerDocument } from '@/types';
 
 // Minimal fixture document covering two school weeks + one holiday week
@@ -145,5 +146,74 @@ describe('PrintCell ferien flag', () => {
     expect(wk!.cells[2].ferien).toBe(true);           // Wed 24.12 = Ferien
     expect(wk!.cells[3].ferien).toBe(true);           // Thu 25.12 = Ferien
     expect(wk!.cells[4].ferien).toBe(true);           // Fri 26.12 = Ferien
+  });
+});
+
+describe('buildPrintModel shows everything', () => {
+  const weeks = (model: PrintModel) => model.sections.flatMap((s) => s.rows).filter((r): r is PrintWeekRow => r.type === 'week');
+  const titles = (model: PrintModel) => new Set([
+    ...weeks(model).flatMap((r) => [...r.cells, ...(r.weekend ?? [])]).flatMap((c) => c.events.map((e) => e.title)),
+    ...(model.outside?.events.map((e) => e.title) ?? [])
+  ]);
+  const event = (title: string, start: string, end = start) => ({ id: title, title, start, end, allDay: true, categoryId: 'cat1', groups: [] });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('prints all 14 demo events, including weekends and holidays', () => {
+    const doc = createDemoDoc();
+    const model = buildPrintModel(doc, 'allQuarters', 1);
+    expect([...titles(model)].sort()).toEqual(doc.events.map((e) => e.title).sort());
+    expect(model.outside).toBeUndefined();
+  });
+
+  it('puts weekend events into their own cell with the day', () => {
+    const model = buildPrintModel({ ...DOC, events: [event('Schulfest', '2025-09-06', '2025-09-07')] }, 'currentQuarter', 1);
+    expect(weeks(model)[0]!.weekend!.map((d) => [d.dayLabel, d.events[0]!.title])).toEqual([['Sa 06.09.', 'Schulfest'], ['So 07.09.', 'Schulfest']]);
+  });
+
+  it('turns a holiday week with an event or a note into a marked week row', () => {
+    const model = buildPrintModel({
+      ...DOC, events: [event('Nachschreibklausur', '2025-10-09')],
+      annotations: [{ id: 'n', weekStart: '2025-10-13', text: 'Büro geschlossen', order: 0, updatedAt: '' }]
+    }, 'currentQuarter', 1);
+    const rows = weeks(model).filter((r) => r.holidayLabel === 'Herbstferien');
+    expect(rows.map((r) => [r.swIndex, r.dateRange, r.annotation])).toEqual([['–', '06.10.–10.10.', undefined], ['–', '13.10.–17.10.', 'Büro geschlossen']]);
+    expect(rows[0]!.cells[3].events[0]!.title).toBe('Nachschreibklausur');
+  });
+
+  it('names public holidays in the cell', () => {
+    const doc = structuredClone(DOC);
+    doc.schoolyear.holidays.push({ id: 'f', label: 'Tag der Deutschen Einheit', start: '2025-10-03', end: '2025-10-03', type: 'feiertag' });
+    const row = weeks(buildPrintModel(doc, 'currentQuarter', 1)).find((r) => r.dateRange.startsWith('29.09.'))!;
+    expect(row.cells[4]).toMatchObject({ holidayLabel: 'Tag der Deutschen Einheit', ferien: false });
+  });
+
+  it('lists events and notes outside the school year when everything is printed', () => {
+    const doc = {
+      ...DOC, events: [event('Vorher', '2025-07-01'), event('Übergang', '2026-07-30', '2026-08-05'), event('Mittendrin', '2025-09-02')],
+      annotations: [{ id: 'n', weekStart: '2026-08-10', text: 'Ausblick', order: 0, updatedAt: '' }]
+    };
+    const { outside } = buildPrintModel(doc, 'allQuarters', 1);
+    expect(outside!.events.map((e) => [e.title, e.dateRange])).toEqual([['Vorher', '01.07.2025'], ['Übergang', '30.07.2026–05.08.2026']]);
+    expect(outside!.notes).toEqual([{ dateRange: 'Woche ab 10.08.2026', text: 'Ausblick' }]);
+    expect(buildPrintModel(doc, 'currentQuarter', 1).outside).toBeUndefined();
+  });
+
+  it('is not slowed down by an event over 2000 years', () => {
+    const began = performance.now();
+    const model = buildPrintModel({ ...DOC, events: [event('Tippfehler', '0026-09-01', '2026-09-01')] }, 'allQuarters', 1);
+    expect(performance.now() - began).toBeLessThan(1000);
+    expect(titles(model)).toContain('Tippfehler');
+  });
+
+  it('shows the time of a multi-day event only where it applies', () => {
+    const model = buildPrintModel({ ...DOC, events: [{ ...event('Fahrt', '2025-09-01', '2025-09-03'), allDay: false, startTime: '08:00', endTime: '14:00' }] }, 'currentQuarter', 1);
+    expect(weeks(model)[0]!.cells.slice(0, 3).map((c) => c.events[0]!.time)).toEqual(['08:00', undefined, 'bis 14:00']);
+  });
+
+  it('carries the category name and uses the local date', () => {
+    vi.useFakeTimers({ now: new Date(2026, 8, 15, 0, 30) });
+    const model = buildPrintModel(DOC, 'currentQuarter', 1);
+    expect(weeks(model)[0]!.cells[0].events[0]!.category).toBe('Konferenz');
+    expect(model.printedAt).toBe('2026-09-15');
   });
 });

@@ -1,9 +1,9 @@
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { computeWeekRows, getQuarterRange, getQuarterForDate, isHoliday } from './schoolweeks';
-import type { PlannerDocument } from '@/types';
+import type { PlanEvent, PlannerDocument } from '@/types';
 import type { WeekRow } from './schoolweeks';
-import { annotationsForWeek } from './annotations';
+import { annotationsForWeek, sortAnnotations } from './annotations';
 
 export type PrintScope = 'currentQuarter' | 'allQuarters';
 
@@ -11,11 +11,19 @@ export interface PrintEvent {
   title: string;
   time?: string;
   color: string;
+  category?: string;
 }
 
 export interface PrintCell {
   events: PrintEvent[];
   ferien?: boolean;
+  /** Name of the holiday on this day. */
+  holidayLabel?: string;
+}
+
+export interface PrintWeekendDay {
+  dayLabel: string;
+  events: PrintEvent[];
 }
 
 export interface PrintWeekRow {
@@ -23,6 +31,10 @@ export interface PrintWeekRow {
   swIndex: string;
   dateRange: string;
   cells: [PrintCell, PrintCell, PrintCell, PrintCell, PrintCell];
+  /** Only weekend days with events. */
+  weekend?: PrintWeekendDay[];
+  /** Set for a week that lies completely in the holidays but has events or notes. */
+  holidayLabel?: string;
   annotation?: string;
 }
 
@@ -38,12 +50,19 @@ export interface PrintSection {
   rows: (PrintWeekRow | PrintHolidayRow)[];
 }
 
+/** Events and notes the week tables cannot show. */
+export interface PrintOutside {
+  events: (PrintEvent & { dateRange: string })[];
+  notes: { dateRange: string; text: string }[];
+}
+
 export interface PrintModel {
   schoolName: string;
   schoolInfo?: string;
   docName: string;
   schoolyearLabel: string;
   sections: PrintSection[];
+  outside?: PrintOutside;
   printedAt: string;
 }
 
@@ -52,75 +71,99 @@ function fmtDot(iso: string): string {
   return `${d}.${m}.`;
 }
 
+const plusDays = (iso: string, days: number) => format(addDays(parseISO(iso), days), 'yyyy-MM-dd');
+const weekRange = (monday: string) => `${fmtDot(monday)}–${fmtDot(plusDays(monday, 4))}`;
+
+function toPrintEvent(doc: PlannerDocument, ev: PlanEvent, time?: string): PrintEvent {
+  const cat = doc.categories.find((c) => c.id === ev.categoryId);
+  return { title: ev.title, time, color: cat?.color ?? 'var(--cl-border)', category: cat?.label };
+}
+
+/** Looks up the printed day in the events, so the length of an event does not matter. */
+function eventsOn(doc: PlannerDocument, iso: string): PrintEvent[] {
+  return doc.events
+    .filter((ev) => ev.start <= iso && iso <= ev.end)
+    .sort((a, b) => (a.startTime ?? '').localeCompare(b.startTime ?? ''))
+    .map((ev) => {
+      // An event over several days starts on the first and ends on the last one.
+      const time = ev.start === iso ? ev.startTime : ev.end === iso ? `bis ${ev.endTime}` : undefined;
+      return toPrintEvent(doc, ev, ev.allDay ? undefined : time);
+    });
+}
+
+function buildRow(doc: PlannerDocument, row: WeekRow): PrintWeekRow | PrintHolidayRow {
+  const { holidays } = doc.schoolyear;
+  const feiertage = holidays.filter((h) => h.type === 'feiertag');
+  const dayAt = (offset: number) => plusDays(row.startDate, offset);
+
+  const cellAt = (offset: number): PrintCell => {
+    const iso = dayAt(offset);
+    const feiertag = isHoliday(iso, feiertage);
+    const holiday = feiertag ?? isHoliday(iso, holidays);
+    // In a full holiday week the name stands once at the start of the row.
+    const label = row.kind === 'holiday' ? feiertag?.label : holiday?.label;
+    return { events: eventsOn(doc, iso), ferien: holidays.some((h) => h.type === 'ferien' && isHoliday(iso, [h])), holidayLabel: label };
+  };
+  const cells: PrintWeekRow['cells'] = [cellAt(0), cellAt(1), cellAt(2), cellAt(3), cellAt(4)];
+  const weekend = ([['Sa', 5], ['So', 6]] as const)
+    .map(([name, offset]) => ({ dayLabel: `${name} ${fmtDot(dayAt(offset))}`, events: eventsOn(doc, dayAt(offset)) }))
+    .filter((day) => day.events.length > 0);
+  const annotation = annotationsForWeek(doc.annotations, row.startDate)
+    .map((item) => item.text)
+    .filter((text) => text.trim().length > 0)
+    .join('\n');
+
+  const dateRange = weekRange(row.startDate);
+  if (row.kind === 'holiday' && !annotation && weekend.length === 0 && cells.every((c) => c.events.length === 0)) {
+    return { type: 'holiday', label: row.label, dateRange };
+  }
+  return {
+    type: 'week',
+    swIndex: row.kind === 'schoolweek' ? row.index.toString().padStart(2, '0') : '–',
+    dateRange,
+    cells,
+    weekend: weekend.length > 0 ? weekend : undefined,
+    holidayLabel: row.kind === 'holiday' ? row.label : undefined,
+    annotation: annotation || undefined
+  };
+}
+
 function buildSection(
   doc: PlannerDocument,
   quarter: 1 | 2 | 3 | 4,
   allWeekRows: WeekRow[]
 ): PrintSection {
   const range = getQuarterRange(quarter, doc.schoolyear);
-
-  const quarterRows = allWeekRows.filter(
-    (r) => getQuarterForDate(r.startDate, doc.schoolyear) === quarter
-  );
-
-  const eventsByDate = new Map<string, PlannerDocument['events']>();
-  for (const ev of doc.events) {
-    const spanDays = Math.max(0, differenceInCalendarDays(parseISO(ev.end), parseISO(ev.start)));
-    for (let i = 0; i <= spanDays; i++) {
-      const iso = format(addDays(parseISO(ev.start), i), 'yyyy-MM-dd');
-      const arr = eventsByDate.get(iso) ?? [];
-      arr.push(ev);
-      eventsByDate.set(iso, arr);
-    }
-  }
-
-  const rows: (PrintWeekRow | PrintHolidayRow)[] = quarterRows.map((row) => {
-    if (row.kind === 'holiday') {
-      return {
-        type: 'holiday',
-        label: row.label,
-        dateRange: `${fmtDot(row.startDate)}–${fmtDot(row.endDate)}`
-      } satisfies PrintHolidayRow;
-    }
-
-    const cells: [PrintCell, PrintCell, PrintCell, PrintCell, PrintCell] = [
-      { events: [] }, { events: [] }, { events: [] }, { events: [] }, { events: [] }
-    ];
-
-    for (let dayIdx = 0; dayIdx < 5; dayIdx++) {
-      const iso = format(addDays(parseISO(row.startDate), dayIdx), 'yyyy-MM-dd');
-      const dayEvents = eventsByDate.get(iso) ?? [];
-      cells[dayIdx].events = dayEvents.map((ev) => {
-        const cat = doc.categories.find((c) => c.id === ev.categoryId);
-        return {
-          title: ev.title,
-          time: ev.allDay ? undefined : ev.startTime,
-          color: cat?.color ?? '#888888'
-        };
-      });
-      const hol = isHoliday(iso, doc.schoolyear.holidays);
-      cells[dayIdx].ferien = hol?.type === 'ferien';
-    }
-
-    const annotation = annotationsForWeek(doc.annotations, row.startDate)
-      .map((item) => item.text)
-      .filter((text) => text.trim().length > 0)
-      .join('\n');
-
-    return {
-      type: 'week',
-      swIndex: row.index.toString().padStart(2, '0'),
-      dateRange: `${fmtDot(row.startDate)}–${fmtDot(row.endDate)}`,
-      cells,
-      annotation: annotation || undefined
-    } satisfies PrintWeekRow;
-  });
+  const rows = allWeekRows
+    .filter((r) => getQuarterForDate(r.startDate, doc.schoolyear) === quarter)
+    .map((row) => buildRow(doc, row));
 
   const startFmt = format(parseISO(range.startDate), 'MMM yyyy', { locale: de });
   const endFmt = format(parseISO(range.endDate), 'MMM yyyy', { locale: de });
   const quarterLabel = `${quarter}. Quartal · ${startFmt} – ${endFmt}`;
 
   return { quarterIndex: quarter, quarterLabel, rows };
+}
+
+/** Everything that lies at least partly before the first or after the last printed week. */
+function buildOutside(doc: PlannerDocument, weeks: WeekRow[]): PrintOutside | undefined {
+  const first = weeks[0]?.startDate ?? '9999-12-31';
+  const lastWeek = weeks.at(-1);
+  const last = lastWeek ? plusDays(lastWeek.startDate, 6) : '';
+  const dateDe = (iso: string) => iso.split('-').reverse().join('.');
+
+  const events = doc.events
+    .filter((ev) => ev.start < first || ev.end > last)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .map((ev) => ({
+      ...toPrintEvent(doc, ev, ev.allDay ? undefined : `${ev.startTime}–${ev.endTime}`),
+      dateRange: ev.start === ev.end ? dateDe(ev.start) : `${dateDe(ev.start)}–${dateDe(ev.end)}`
+    }));
+  const known = new Set(weeks.map((w) => w.startDate));
+  const notes = sortAnnotations(doc.annotations)
+    .filter((a) => !known.has(a.weekStart) && a.text.trim().length > 0)
+    .map((a) => ({ dateRange: `Woche ab ${dateDe(a.weekStart)}`, text: a.text }));
+  return events.length + notes.length > 0 ? { events, notes } : undefined;
 }
 
 export function buildPrintModel(
@@ -132,14 +175,13 @@ export function buildPrintModel(
   const quarters: (1 | 2 | 3 | 4)[] =
     scope === 'allQuarters' ? [1, 2, 3, 4] : [currentQuarter];
 
-  const sections = quarters.map((q) => buildSection(doc, q, allWeekRows));
-
   return {
     schoolName: doc.meta.schoolName ?? doc.meta.name,
     schoolInfo: doc.meta.schoolInfo,
     docName: doc.meta.name,
     schoolyearLabel: doc.schoolyear.label,
-    sections,
-    printedAt: new Date().toISOString().slice(0, 10)
+    sections: quarters.map((q) => buildSection(doc, q, allWeekRows)),
+    outside: scope === 'allQuarters' ? buildOutside(doc, allWeekRows) : undefined,
+    printedAt: format(new Date(), 'yyyy-MM-dd')
   };
 }

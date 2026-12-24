@@ -1,6 +1,8 @@
 import { buildPrintModel } from './print-model';
-import type { PrintModel, PrintWeekRow, PrintHolidayRow, PrintScope } from './print-model';
+import type { PrintCell, PrintEvent, PrintHolidayRow, PrintModel, PrintOutside, PrintScope, PrintWeekRow } from './print-model';
 import type { PlannerDocument } from '@/types';
+import { APP_VERSION } from './app-version';
+import tokens from '@/styles/curriculr-tokens.css?raw';
 
 export function openPrintWindow(
   doc: PlannerDocument,
@@ -42,142 +44,175 @@ export function openPrintWindow(
       }
     }
   };
+  // `load` waits for the logo; the timer only covers browsers that never fire it.
   frame.onload = doPrint;
-  setTimeout(doPrint, 500);
+  setTimeout(doPrint, 2000);
 }
+
+const CSS = `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9pt; line-height: 1.3; color: var(--cl-ink-900); background: var(--cl-surface); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .print-section + .print-section { break-before: page; page-break-before: always; }
+
+  .hdr { display: flex; justify-content: space-between; align-items: flex-end; gap: 12pt; padding-bottom: 4pt; border-bottom: 0.75pt solid var(--cl-border); }
+  .hdr-left { display: flex; align-items: center; gap: 8pt; }
+  /* The original file has wide clear space on both sides of the wordmark. */
+  .hdr-logo { height: 18pt; width: auto; flex-shrink: 0; margin: 0 -18pt 0 -23pt; }
+  .hdr-school { font-weight: 600; }
+  .hdr-info { font-size: 8pt; color: var(--cl-ink-500); }
+  .hdr-right { text-align: right; }
+  .hdr-main { font-size: 11pt; font-weight: 700; }
+  .hdr-sub { font-size: 8pt; color: var(--cl-ink-500); }
+  .qt { font-size: 10pt; font-weight: 700; margin: 5pt 0 4pt; }
+
+  table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  thead { display: table-header-group; }
+  tfoot { display: table-footer-group; }
+  tr { break-inside: avoid; page-break-inside: avoid; }
+  col.col-num { width: 8mm; }
+  col.col-date { width: 23mm; }
+  col.col-we { width: 24mm; }
+  col.col-ann { width: 28mm; }
+  col.col-when { width: 45mm; }
+  col.col-time { width: 25mm; }
+  col.col-cat { width: 45mm; }
+  th { background: var(--cl-bg); padding: 3pt; font-size: 8pt; font-weight: 600; text-align: left; border: 0.5pt solid var(--cl-border); }
+  td { padding: 2pt 3pt; vertical-align: top; border: 0.5pt solid var(--cl-border); overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+  td.td-num, td.td-date { background: var(--cl-bg); font-size: 8pt; font-weight: 700; }
+  td.td-num { text-align: center; }
+  td.td-ann { font-size: 8pt; white-space: pre-line; }
+
+  .event { padding: 1pt 0 1pt 4pt; margin: 1pt 0; border-left: 3pt solid; }
+  .event-time { font-size: 8pt; font-weight: 600; }
+  .event-cat { display: block; font-size: 7.5pt; line-height: 1.2; color: var(--cl-ink-500); }
+  .day-label { display: block; font-size: 8pt; font-weight: 600; }
+  .holiday-name { display: block; font-size: 8pt; font-style: italic; }
+  .writeline { border-bottom: 0.5pt dashed var(--cl-line); height: 10pt; margin-bottom: 2pt; display: block; }
+
+  .holiday-row td, td.td-ferien { background-image: repeating-linear-gradient(45deg, var(--cl-bg) 0 4pt, var(--cl-surface) 4pt 8pt); }
+  .holiday-row td { text-align: center; font-style: italic; font-weight: 600; padding: 5pt; }
+
+  /* The footer is fixed on every page; the empty table footer keeps its space free. */
+  .pdf-ft { position: fixed; bottom: 0; left: 0; right: 0; height: 6mm; padding-top: 2mm; font-size: 8pt; line-height: 1; color: var(--cl-ink-500); text-align: center; }
+  tfoot td { height: 8mm; border: none; }
+`;
 
 export function generatePrintHtml(
   model: PrintModel,
   orientation: 'portrait' | 'landscape'
 ): string {
-  const css = `
-    @page { size: A4 ${orientation}; margin: 8mm 10mm 16mm 10mm; }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 9pt; color: #1a1a2e; line-height: 1.3; }
-    .print-section + .print-section { break-before: page; }
-
-    /* ── Kopfzeile ── */
-    .hdr { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 5pt; padding-bottom: 4pt; border-bottom: 0.5pt solid #999; }
-    .hdr-left { display: flex; align-items: center; gap: 5pt; }
-    .hdr-logo { font-size: 15pt; font-weight: 900; color: #00345C; letter-spacing: -0.03em; line-height: 1; }
-    .hdr-sep { width: 0.5pt; height: 18pt; background: #ccc; flex-shrink: 0; }
-    .hdr-school { font-size: 8pt; color: #555; font-weight: 600; line-height: 1.4; }
-    .hdr-right { text-align: right; }
-    .hdr-main { font-size: 10.5pt; font-weight: 700; color: #1a1a2e; letter-spacing: -0.01em; line-height: 1.2; }
-    .hdr-sub { font-size: 6pt; color: #999; margin-top: 2pt; }
-    .qt { font-size: 7pt; font-weight: 700; color: #666; margin: 4pt 0 3pt; text-transform: uppercase; letter-spacing: 0.08em; }
-
-    /* ── Tabelle ── */
-    table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 9pt; }
-    col.col-num { width: 24pt; }
-    col.col-date { width: 22mm; }
-    col.col-ann { width: 90pt; }
-    thead th { background: #00345C; color: #fff; padding: 3pt; font-size: 6.5pt; border: 0.1pt solid #002a4a; text-align: center; font-weight: 600; letter-spacing: 0.05em; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    tbody td { border: 0.1pt solid #ddd; padding: 2pt 3pt; vertical-align: top; overflow: hidden; }
-    td.td-num { background: #dce8f2; text-align: center; vertical-align: middle; font-size: 7pt; font-weight: 700; color: #00345C; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    td.td-date { background: #dce8f2; vertical-align: middle; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .date-label { display: block; font-size: 8pt; font-weight: 700; color: #222; margin-bottom: 1pt; }
-    .date-range { font-size: 7pt; color: #555; }
-    td.td-ann { background: #fafafa; word-break: break-word; white-space: normal; font-size: 7.5pt; color: #555; }
-
-    /* ── Events: linker Farbbalken ── */
-    .event { font-size: 8.5pt; padding: 1.5pt 2pt 1.5pt 5pt; margin: 0.5pt 0; line-height: 1.3; color: #1a1a2e; background: transparent; border-left: 2.5pt solid #ccc; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .event-time { font-size: 6.5pt; color: #666; margin-right: 2pt; }
-    .writeline { border-bottom: 0.5pt dashed #ccc; height: 10pt; margin-bottom: 2pt; display: block; }
-
-    /* ── Ferien ── */
-    .holiday-row td { background-image: repeating-linear-gradient(45deg, #f0f0f0 0 4pt, #f9f9f9 4pt 8pt); text-align: center; font-style: italic; font-weight: 600; font-size: 8pt; color: #666; padding: 5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-    /* ── Ferientag in Mischwoche ── */
-    td.td-ferien { background-image: repeating-linear-gradient(45deg, #f0f0f0 0 4pt, #f9f9f9 4pt 8pt); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-    /* ── Fußzeile (jede Seite) ── */
-    .pdf-ft { position: fixed; bottom: 0; left: 0; right: 0; border-top: 0.1pt solid #ddd; padding: 1.5pt 10mm; font-size: 5.5pt; color: #aaa; text-align: center; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-
-    tr { break-inside: avoid; }
-    thead { display: table-header-group; }
-    @media print { body { padding: 0; } }
-  `;
-
-  const schoolInfoPart = model.schoolInfo ? ` · ${escHtml(model.schoolInfo)}` : '';
-  const footer = `<div class="pdf-ft">Stand: ${escHtml(model.printedAt)} | Curriculr · Schulplaner${schoolInfoPart}</div>`;
-
+  const stand = model.printedAt.split('-').reverse().join('.');
+  const footer = `<div class="pdf-ft">Stand: ${escHtml(stand)} · Curricu:lr Planer ${escHtml(APP_VERSION)}</div>`;
   const sections = model.sections.map((section) => {
+    const hasWeekend = section.rows.some((row) => row.type === 'week' && row.weekend);
+    const columns = hasWeekend ? 9 : 8;
     const rows = section.rows.map((row) =>
-      row.type === 'holiday' ? renderHolidayRow(row) : renderWeekRow(row)
+      row.type === 'holiday' ? renderHolidayRow(row, columns) : renderWeekRow(row, hasWeekend)
     ).join('');
-
     return `
 <div class="print-section">
-  <div class="hdr">
-    <div class="hdr-left">
-      <span class="hdr-logo">Curriculr</span>
-      <span class="hdr-sep"></span>
-      <span class="hdr-school">${escHtml(model.schoolName)}</span>
-    </div>
-    <div class="hdr-right">
-      <div class="hdr-main">${escHtml(model.schoolyearLabel)}</div>
-      <div class="hdr-sub">${escHtml(model.docName)}</div>
-    </div>
-  </div>
+  ${renderHeader(model)}
   <div class="qt">${escHtml(section.quarterLabel)}</div>
   <table>
     <colgroup>
       <col class="col-num" /><col class="col-date" />
-      <col class="col-day" /><col class="col-day" /><col class="col-day" /><col class="col-day" /><col class="col-day" />
-      <col class="col-ann" />
+      <col /><col /><col /><col /><col />
+      ${hasWeekend ? '<col class="col-we" />' : ''}<col class="col-ann" />
     </colgroup>
     <thead>
       <tr>
         <th>SW</th><th>Datum</th>
         <th>Mo</th><th>Di</th><th>Mi</th><th>Do</th><th>Fr</th>
-        <th>Anmerkungen</th>
+        ${hasWeekend ? '<th>Sa/So</th>' : ''}<th>Anmerkungen</th>
       </tr>
     </thead>
+    <tfoot><tr><td colspan="${columns}"></td></tr></tfoot>
     <tbody>${rows}</tbody>
   </table>
 </div>`;
   }).join('');
 
+  // A light theme on purpose: paper stays white even if the screen is dark.
   return `<!DOCTYPE html>
-<html lang="de">
+<html lang="de" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <title>${escHtml(model.schoolName)} · ${escHtml(model.schoolyearLabel)}</title>
-  <style>${css}</style>
+  <style>${tokens}</style>
+  <style>@page { size: A4 ${orientation}; margin: 8mm 10mm; }${CSS}</style>
 </head>
 <body>
 ${footer}
 ${sections}
+${model.outside ? renderOutside(model, model.outside) : ''}
 </body>
 </html>`;
 }
 
-function renderWeekRow(row: PrintWeekRow): string {
-  const dayCells = row.cells.map((cell) => {
-    const cls = cell.ferien ? ' class="td-ferien"' : '';
-    if (cell.events.length > 0) {
-      const events = cell.events.map((ev) => {
-        const time = ev.time ? `<span class="event-time">${escHtml(ev.time)}</span>` : '';
-        return `<div class="event" style="border-left-color:${escHtml(ev.color)}">${time}${escHtml(ev.title)}</div>`;
-      }).join('');
-      return `<td${cls}>${events}</td>`;
-    }
-    return cell.ferien
-      ? `<td${cls}></td>`
-      : `<td><span class="writeline"></span><span class="writeline"></span></td>`;
-  }).join('');
+function renderHeader(model: PrintModel): string {
+  const info = model.schoolInfo ? `<div class="hdr-info">${escHtml(model.schoolInfo)}</div>` : '';
+  return `<div class="hdr">
+    <div class="hdr-left">
+      <img class="hdr-logo" src="${escHtml(import.meta.env.BASE_URL)}curriculr-logo-auf-hell.svg" alt="Curricu:lr" />
+      <div><div class="hdr-school">${escHtml(model.schoolName)}</div>${info}</div>
+    </div>
+    <div class="hdr-right">
+      <div class="hdr-main">${escHtml(model.schoolyearLabel)}</div>
+      <div class="hdr-sub">${escHtml(model.docName)}</div>
+    </div>
+  </div>`;
+}
+
+function renderEvent(ev: PrintEvent): string {
+  const time = ev.time ? `<span class="event-time">${escHtml(ev.time)}</span> ` : '';
+  const category = ev.category ? `<span class="event-cat">${escHtml(ev.category)}</span>` : '';
+  return `<div class="event" style="border-left-color:${escHtml(ev.color)}">${time}${escHtml(ev.title)}${category}</div>`;
+}
+
+function renderCell(cell: PrintCell): string {
+  const label = cell.holidayLabel ? `<span class="holiday-name">${escHtml(cell.holidayLabel)}</span>` : '';
+  const content = label + cell.events.map(renderEvent).join('');
+  if (cell.ferien) return `<td class="td-ferien">${content}</td>`;
+  return `<td>${content || '<span class="writeline"></span><span class="writeline"></span>'}</td>`;
+}
+
+function renderWeekRow(row: PrintWeekRow, hasWeekend: boolean): string {
+  const weekend = (row.weekend ?? []).map((day) =>
+    `<span class="day-label">${escHtml(day.dayLabel)}</span>${day.events.map(renderEvent).join('')}`
+  ).join('');
+  const holiday = row.holidayLabel ? `<span class="holiday-name">${escHtml(row.holidayLabel)}</span>` : '';
 
   return `<tr>
   <td class="td-num">${escHtml(row.swIndex)}</td>
-  <td class="td-date"><span class="date-label">${escHtml(row.dateRange)}</span></td>
-  ${dayCells}
-  <td class="td-ann">${row.annotation ? escHtml(row.annotation) : ''}</td>
+  <td class="td-date">${escHtml(row.dateRange)}${holiday}</td>
+  ${row.cells.map(renderCell).join('')}
+  ${hasWeekend ? `<td>${weekend}</td>` : ''}<td class="td-ann">${row.annotation ? escHtml(row.annotation) : ''}</td>
 </tr>`;
 }
 
-function renderHolidayRow(row: PrintHolidayRow): string {
-  return `<tr class="holiday-row"><td colspan="8">${escHtml(row.label)} · ${escHtml(row.dateRange)}</td></tr>`;
+function renderHolidayRow(row: PrintHolidayRow, columns: number): string {
+  return `<tr class="holiday-row"><td colspan="${columns}">${escHtml(row.label)} · ${escHtml(row.dateRange)}</td></tr>`;
+}
+
+function renderOutside(model: PrintModel, { events, notes }: PrintOutside): string {
+  const eventRows = events.map((ev) => `<tr>
+  <td>${escHtml(ev.dateRange)}</td><td>${escHtml(ev.time ?? 'ganztägig')}</td>
+  <td>${renderEvent({ title: ev.title, color: ev.color })}</td><td>${escHtml(ev.category ?? '')}</td>
+</tr>`);
+  const noteRows = notes.map((note) => `<tr>
+  <td>${escHtml(note.dateRange)}</td><td></td><td class="td-ann">${escHtml(note.text)}</td><td>Anmerkung</td>
+</tr>`);
+  return `
+<div class="print-section">
+  ${renderHeader(model)}
+  <div class="qt">Außerhalb des Schuljahres</div>
+  <table>
+    <colgroup><col class="col-when" /><col class="col-time" /><col /><col class="col-cat" /></colgroup>
+    <thead><tr><th>Datum</th><th>Uhrzeit</th><th>Termin</th><th>Kategorie</th></tr></thead>
+    <tfoot><tr><td colspan="4"></td></tr></tfoot>
+    <tbody>${[...eventRows, ...noteRows].join('')}</tbody>
+  </table>
+</div>`;
 }
 
 function escHtml(str: string): string {
@@ -185,5 +220,6 @@ function escHtml(str: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }

@@ -22,15 +22,39 @@ function nextPaletteColor(used: string[]): string {
   return CATEGORY_PALETTE.find((c) => !taken.has(c.toUpperCase())) ?? CATEGORY_PALETTE[0];
 }
 
+/** The keyword field keeps its raw text; splitting while typing would swallow commas and spaces. */
+interface CategoryDraft extends Category {
+  keywordText: string;
+}
+
+function toDraft(c: Category): CategoryDraft {
+  return { ...c, keywordText: c.keywords.join(', ') };
+}
+
+function splitKeywords(text: string): string[] {
+  return text.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+function toCategories(drafts: CategoryDraft[]): Category[] {
+  return drafts.map(({ keywordText, ...c }) => ({
+    ...c,
+    label: c.label.trim(),
+    // A label without letters or digits ("***") yields no slug, but the plan needs one.
+    slug: c.slug || deriveSlug(c.label) || 'kategorie',
+    keywords: splitKeywords(keywordText)
+  }));
+}
+
 export function CategoriesTab() {
   const doc = usePlannerStore((s) => s.doc);
   const updateCategories = usePlannerStore((s) => s.updateCategories);
   const reassignCategory = usePlannerStore((s) => s.reassignCategory);
-  const [cats, setCats] = useState<Category[]>(() => doc?.categories ?? []);
+  const [cats, setCats] = useState<CategoryDraft[]>(() => (doc?.categories ?? []).map(toDraft));
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
   const [reassignTo, setReassignTo] = useState<string>('');
+  const [showMissing, setShowMissing] = useState(false);
 
-  const update = (id: string, patch: Partial<Category>) => {
+  const update = (id: string, patch: Partial<CategoryDraft>) => {
     setCats(cats.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   };
 
@@ -48,7 +72,8 @@ export function CategoriesTab() {
         label: '',
         color: nextPaletteColor(cats.map((c) => c.color)),
         slug: '',
-        keywords: []
+        keywords: [],
+        keywordText: ''
       }
     ]);
   };
@@ -69,24 +94,25 @@ export function CategoriesTab() {
 
   const confirmReassignDelete = () => {
     if (!pendingDelete || !reassignTo) return;
-    reassignCategory(pendingDelete.id, reassignTo);
     const next = cats.filter((c) => c.id !== pendingDelete.id);
-    setCats(next);
-    updateCategories(withSlugs(next));
     setPendingDelete(null);
+    // Refuse before events are moved; this also stores the other rows.
+    if (!allNamed(next)) return;
+    reassignCategory(pendingDelete.id, reassignTo);
+    if (!updateCategories(toCategories(next))) return;
+    setCats(next);
     toast.success('Kategorie gelöscht, Termine umgehängt');
   };
 
-  const withSlugs = (list: Category[]) =>
-    list.map((c) => ({ ...c, slug: c.slug || deriveSlug(c.label) }));
+  const allNamed = (list: CategoryDraft[]) => {
+    const ok = list.every((c) => c.label.trim());
+    setShowMissing(!ok);
+    if (!ok) toast.error('Jede Kategorie braucht einen Namen');
+    return ok;
+  };
 
   const save = () => {
-    if (cats.some((c) => !c.label.trim())) {
-      toast.error('Jede Kategorie braucht einen Namen');
-      return;
-    }
-    updateCategories(withSlugs(cats));
-    toast.success('Kategorien gespeichert');
+    if (allNamed(cats) && updateCategories(toCategories(cats))) toast.success('Kategorien gespeichert');
   };
 
   return (
@@ -104,19 +130,17 @@ export function CategoriesTab() {
           {cats.map((c) => (
             <tr key={c.id}>
               <td className="py-1 pr-2 align-top">
-                <Input value={c.label} onChange={(e) => update(c.id, { label: e.target.value })} placeholder="Name" />
+                <Input value={c.label} onChange={(e) => update(c.id, { label: e.target.value })} placeholder="Name" aria-label="Name der Kategorie" aria-invalid={(showMissing && !c.label.trim()) || undefined} />
               </td>
               <td className="py-1 pl-2 pr-2 align-middle">
                 <ColorPicker value={c.color} onChange={(color) => update(c.id, { color })} aria-label={`Farbe für ${c.label || 'Kategorie'}`} />
               </td>
               <td className="py-1 pl-2 pr-2 align-top">
                 <Input
-                  value={c.keywords.join(', ')}
-                  onChange={(e) =>
-                    update(c.id, {
-                      keywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                    })
-                  }
+                  value={c.keywordText}
+                  onChange={(e) => update(c.id, { keywordText: e.target.value })}
+                  onBlur={() => update(c.id, { keywordText: splitKeywords(c.keywordText).join(', ') })}
+                  aria-label={`Stichwörter für ${c.label || 'Kategorie'}, durch Komma getrennt`}
                   placeholder="z.B. konferenz, fk"
                 />
               </td>

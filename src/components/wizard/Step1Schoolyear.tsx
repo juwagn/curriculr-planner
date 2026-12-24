@@ -6,6 +6,7 @@ import { Label } from '@/components/ui/label';
 import type { Step1Data } from './wizard-state';
 import type { Holiday } from '@/types';
 import { HolidayFetchControl } from '@/components/settings/HolidayFetchControl';
+import { validateSchoolyear } from '@/lib/plan-validation';
 import { X } from 'lucide-react';
 
 const DEFAULT_HOLIDAYS = (): Holiday[] => [
@@ -49,25 +50,13 @@ export function Step1Schoolyear({ initial, onCancel, onNext }: Props) {
   };
 
   const handleNext = () => {
-    if (!data.label.trim()) return setError('Schuljahr-Label erforderlich');
     if (!data.name.trim()) return setError('Plan-Name erforderlich');
-    if (!data.firstSchoolDay || !data.firstTeachingDay || !data.lastSchoolDay)
-      return setError('Alle Datums-Felder ausfüllen');
-    if (data.firstTeachingDay < data.firstSchoolDay)
-      return setError('Erster Unterrichtstag muss ≥ Erster Schultag sein');
-    if (data.lastSchoolDay <= data.firstSchoolDay)
-      return setError('Letzter Schultag muss > Erster Schultag sein');
-    for (const h of data.holidays) {
-      if ((h.start && !h.end) || (!h.start && h.end))
-        return setError(`Ferien "${h.label}": beide Daten oder keines`);
-      if (h.start && h.end && h.start > h.end)
-        return setError(`Ferien "${h.label}": Ende muss ≥ Start sein`);
-    }
+    // Rows without any date are unused suggestions, not mistakes.
+    const holidays = data.holidays.filter((h) => h.start || h.end);
+    const problem = validateSchoolyear({ ...data, holidays });
+    if (problem) return setError(problem.message);
     setError(null);
-    onNext({
-      ...data,
-      holidays: data.holidays.filter((h) => h.start && h.end)
-    });
+    onNext({ ...data, holidays });
   };
 
   return (

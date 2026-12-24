@@ -52,7 +52,7 @@ function toastSendResult(result: SendResult, success: string) {
 function BackupButton({ copy }: { copy: LocalCopy }) {
   return (
     <Button variant="outline" className="self-start" onClick={() => downloadLocalPlan(copy.id)}>
-      Backup des Plans auf diesem Gerät herunterladen
+      Backup des lokalen Plans herunterladen
     </Button>
   );
 }
@@ -116,14 +116,14 @@ function ConflictText({ conflict, openPlanName }: { conflict: ConflictInfo; open
   const samePlan = serverDoc.schoolyear.id === docId;
   const saved = savedAt ? when(savedAt) : '';
   return (
-    <div className={`space-y-3 ${textClass}`}>
+    <div className={`flex flex-col gap-3 ${textClass}`}>
       <p className="m-0">
         Auf WordPress: „{serverDoc.meta.name}“, Version {serverVersion}
         {authorName && <>, gespeichert von <strong className="font-semibold">{authorName}</strong></>}
         {saved && ` am ${saved}`}.
         {replaced && <><br />Auf diesem Gerät: {nameOf(replaced)}.</>}
       </p>
-      <dl className="m-0 space-y-3">
+      <dl className="m-0 flex flex-col gap-3">
         <Choice label="Server-Stand laden">
           {samePlan
             ? 'ersetzt den Plan auf diesem Gerät. Ihre nicht gesendeten Änderungen gehen verloren.'
@@ -133,7 +133,7 @@ function ConflictText({ conflict, openPlanName }: { conflict: ConflictInfo; open
         <Choice label="Meinen Stand behalten">
           {load
             ? 'ändert nichts, weder auf diesem Gerät noch auf WordPress.'
-            : `ersetzt den Stand von ${authorName ?? 'WordPress'}${authorName ? ' auf WordPress' : ''} durch Ihren.`}
+            : `ersetzt den Stand${authorName ? ` von ${authorName}` : ''} auf WordPress durch Ihren.`}
           {!load && serverStage && ` Sichtbarkeit danach: ${STAGE_LABELS[stageToSend(serverStage, action)]}.`}
         </Choice>
       </dl>
@@ -200,11 +200,11 @@ function MissingDialog() {
             Der Plan ist auf WordPress nicht mehr vorhanden
           </DialogTitle>
         </DialogHeader>
-        <div className={`space-y-3 ${textClass}`}>
+        <div className={`flex flex-col gap-3 ${textClass}`}>
           <p className="m-0">
             „{plan?.meta.name}“ wurde dort gelöscht. Auf diesem Gerät ist der Plan vollständig erhalten.
           </p>
-          <dl className="m-0 space-y-3">
+          <dl className="m-0 flex flex-col gap-3">
             <Choice label="Neu anlegen">
               sendet Ihren Plan erneut an WordPress, zunächst als {STAGE_LABELS.entwurf}.
               {hasCalendars && ' Die bisherigen Kalender-Links gelten dann nicht mehr. Richten Sie die Kalender danach neu ein.'}

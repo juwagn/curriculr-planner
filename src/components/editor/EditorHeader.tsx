@@ -80,7 +80,7 @@ export function EditorHeader({ onSwitchPlan }: Props) {
 
   async function handlePullUpdate() {
     setPulling(true);
-    await pullFromWp(doc!.schoolyear.id);
+    await pullFromWp(doc!.schoolyear.id, presence);
     setPulling(false);
   }
 

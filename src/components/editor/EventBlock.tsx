@@ -28,7 +28,8 @@ export function EventBlock({ event, category, onClick, conflictSeverity, segment
   const pos = segmentPosition ?? 'single';
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `event:${event.id}`,
-    data: { type: 'event', eventId: event.id }
+    data: { type: 'event', eventId: event.id },
+    attributes: { roleDescription: 'verschiebbarer Termin' }
   });
   const {
     listeners: resizeListeners,
@@ -56,6 +57,7 @@ export function EventBlock({ event, category, onClick, conflictSeverity, segment
   return (
     <button
       ref={setNodeRef}
+      data-focus-key={`event:${event.id}`}
       onClick={(e) => {
         e.stopPropagation();
         onClick(e);

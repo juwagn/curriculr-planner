@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
+import { useReportUnsaved } from './unsaved';
 
 const OPTIONS: Array<{ value: Density; label: string; description: string }> = [
   { value: 'auto',     label: 'Automatisch', description: 'Zeilen füllen den verfügbaren Platz im aktiven Quartal' },
@@ -27,6 +28,8 @@ export function AppearanceTab() {
     setSchoolName(doc?.meta.schoolName ?? '');
     setSchoolInfo(doc?.meta.schoolInfo ?? '');
   }, [doc?.meta.schoolName, doc?.meta.schoolInfo]);
+
+  useReportUnsaved(schoolName.trim() !== (doc?.meta.schoolName ?? '') || schoolInfo.trim() !== (doc?.meta.schoolInfo ?? ''));
 
   const saveSchool = () => {
     updateMeta({

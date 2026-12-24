@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { usePlannerStore } from '@/stores/planner';
 import { toast } from 'sonner';
 import { X } from 'lucide-react';
+import { Label } from '@/components/ui/label';
+import { useReportUnsaved } from './unsaved';
 
 const SUGGESTED_GROUPS = [
   'Lehrkräfte',
@@ -23,7 +25,10 @@ export function GroupsTab() {
   const doc = usePlannerStore((s) => s.doc);
   const updateGroups = usePlannerStore((s) => s.updateGroups);
   const [groups, setGroups] = useState<string[]>(() => doc?.availableGroups ?? []);
+  const [saved, setSaved] = useState(groups);
   const [input, setInput] = useState('');
+  const inputId = useId();
+  useReportUnsaved(groups !== saved || input.trim() !== '');
 
   const add = (value?: string) => {
     const v = (value ?? input).trim();
@@ -54,14 +59,18 @@ export function GroupsTab() {
           </span>
         ))}
       </div>
-      <div className="flex gap-2">
+      <div>
+        <Label htmlFor={inputId} className="mb-1.5">Neue Gruppe</Label>
+        <div className="flex gap-2">
         <Input
+          id={inputId}
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), add())}
-          placeholder="Neue Gruppe"
+          placeholder="z.B. Fachschaft Musik"
         />
-        <Button onClick={() => add()}>+ Hinzufügen</Button>
+        <Button variant="outline" onClick={() => add()}>+ Hinzufügen</Button>
+        </div>
       </div>
       {suggestions.length > 0 && (
         <div className="space-y-1.5">
@@ -80,7 +89,7 @@ export function GroupsTab() {
           </div>
         </div>
       )}
-      <Button onClick={() => { updateGroups(groups); toast.success('Gruppen gespeichert'); }}>
+      <Button onClick={() => { updateGroups(groups); setSaved(groups); toast.success('Gruppen gespeichert'); }}>
         Speichern
       </Button>
     </div>

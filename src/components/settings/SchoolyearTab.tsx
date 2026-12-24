@@ -149,15 +149,15 @@ export function SchoolyearTab() {
           {sy.holidays.map((h) => (
             <div
               key={h.id}
-              className="grid gap-2 grid-cols-1 sm:grid-cols-[1fr_minmax(140px,1fr)_minmax(140px,1fr)_2.75rem]"
+              className="grid gap-2 grid-cols-[1fr_2.75rem] sm:grid-cols-[1fr_minmax(140px,1fr)_minmax(140px,1fr)_2.75rem]"
             >
               <Input {...fieldProps(`${h.id}:label`)} aria-label="Bezeichnung der Ferien" placeholder="z.B. Herbstferien" value={h.label} onChange={(e) => updateHol(h.id, { label: e.target.value })} />
-              <DateInput {...fieldProps(`${h.id}:start`)} aria-label={`${h.label || 'Ferien'}, Beginn`} value={h.start} onValueChange={(v) => updateHol(h.id, { start: v })} />
-              <DateInput {...fieldProps(`${h.id}:end`)} aria-label={`${h.label || 'Ferien'}, Ende`} value={h.end} onValueChange={(v) => updateHol(h.id, { end: v })} />
+              <DateInput {...fieldProps(`${h.id}:start`)} className="max-sm:col-span-2" aria-label={`${h.label || 'Ferien'}, Beginn`} value={h.start} onValueChange={(v) => updateHol(h.id, { start: v })} />
+              <DateInput {...fieldProps(`${h.id}:end`)} className="max-sm:col-span-2" aria-label={`${h.label || 'Ferien'}, Ende`} value={h.end} onValueChange={(v) => updateHol(h.id, { end: v })} />
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-9 justify-self-end pointer-coarse:size-11"
+                className="size-9 justify-self-end max-sm:col-start-2 max-sm:row-start-1 pointer-coarse:size-11"
                 onClick={() => removeHoliday(h.id)}
                 aria-label={`${h.label || 'Ferienzeile'} löschen`}
                 title="Ferienzeile löschen"

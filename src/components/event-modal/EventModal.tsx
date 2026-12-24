@@ -173,7 +173,7 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
   return (
     <>
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-lg" onKeyDown={(e) => {
+      <DialogContent className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto" onKeyDown={(e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') handleSave();
       }}>
         <DialogTitle>{isEdit ? 'Termin bearbeiten' : 'Neuer Termin'}</DialogTitle>

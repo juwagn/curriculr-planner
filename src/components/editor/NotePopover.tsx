@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -12,36 +12,38 @@ interface Props {
   onClose(): void;
 }
 
-/** Editor for one note, with a week-local note list and keyboard-accessible move control. */
+/**
+ * Editor for one note, with a week-local note list and keyboard-accessible move control.
+ * The key starts a fresh draft per week/note; re-renders of the parent (which passes a new
+ * `week` object each time, e.g. on window resize) leave the typed text alone.
+ */
 export function NotePopover({ week, annotationId = null, onClose }: Props) {
+  if (!week) return null;
+  return <NoteEditor key={`${week.startDate}|${annotationId ?? ''}`} week={week} annotationId={annotationId} onClose={onClose} />;
+}
+
+interface EditorProps extends Props {
+  week: SchoolweekRange;
+}
+
+function NoteEditor({ week, annotationId, onClose }: EditorProps) {
   const doc = usePlannerStore((state) => state.doc);
   const addAnnotation = usePlannerStore((state) => state.addAnnotation);
   const updateAnnotation = usePlannerStore((state) => state.updateAnnotation);
   const deleteAnnotation = usePlannerStore((state) => state.deleteAnnotation);
   const moveAnnotation = usePlannerStore((state) => state.moveAnnotation);
-  const [selectedId, setSelectedId] = useState<string | null>(annotationId);
-  const [text, setText] = useState('');
-  const [targetWeekStart, setTargetWeekStart] = useState('');
-
   const annotations = useMemo(
-    () => doc && week ? annotationsForWeek(doc.annotations, week.startDate) : [],
-    [doc, week]
+    () => (doc ? annotationsForWeek(doc.annotations, week.startDate) : []),
+    [doc, week.startDate]
   );
+  const initial = annotations.find((item) => item.id === annotationId) ?? annotations[0] ?? null;
+  const [selectedId, setSelectedId] = useState<string | null>(initial?.id ?? null);
+  const [text, setText] = useState(initial?.text ?? '');
+  const [targetWeekStart, setTargetWeekStart] = useState(week.startDate);
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
   const allWeeks = useMemo(() => (doc ? computeSchoolweeks(doc.schoolyear) : []), [doc]);
 
-  useEffect(() => {
-    if (!week) return;
-    const next = annotationId && annotations.some((item) => item.id === annotationId)
-      ? annotationId
-      : annotations[0]?.id ?? null;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset draft for the requested week/note
-    setSelectedId(next);
-    setText(annotations.find((item) => item.id === next)?.text ?? '');
-    setTargetWeekStart(week.startDate);
-  }, [week, annotationId, annotations]);
-
-  if (!week || !doc) return null;
+  if (!doc) return null;
 
   const select = (id: string | null) => {
     setSelectedId(id);
@@ -50,7 +52,7 @@ export function NotePopover({ week, annotationId = null, onClose }: Props) {
 
   const save = () => {
     const trimmed = text.trim();
-    if (selectedId) {
+    if (selected && selectedId) {
       if (trimmed) updateAnnotation(selectedId, { text });
       else deleteAnnotation(selectedId);
     } else if (trimmed) {

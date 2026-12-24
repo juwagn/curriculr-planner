@@ -244,4 +244,20 @@ describe('migrate v5 → v6 annotations', () => {
     });
     expect(doc).toMatchObject({ annotations: [{ weekStart: '2026-08-24' }, { weekStart: '2026-09-07' }] });
   });
+
+  it.each([4, 5])('migrates v%i notes of an extreme schoolyear without walking 100,000 weeks', (version) => {
+    const started = performance.now();
+    const doc = migrate({
+      version,
+      schoolyear: {
+        id: 'sy', label: 'x', firstSchoolDay: '0026-08-24', firstTeachingDay: '0026-08-24', lastSchoolDay: '9999-07-16',
+        holidays: [{ id: 'h', label: 'Herbst', start: '2026-10-19', end: '2026-10-30', type: 'ferien' }],
+        quarterBoundaries: ['2026-10-30', '2027-01-29', '2027-04-09'], createdAt: '', updatedAt: ''
+      },
+      categories: [], events: [], annotations: [{ schoolweek: 999999, text: 'A', updatedAt: '' }, { schoolweek: 1, text: 'B', updatedAt: '' }],
+      availableGroups: [], ignoredConflicts: [], templates: [], meta: { name: 'Plan', lastSaved: '' }
+    });
+    expect(doc).toMatchObject({ annotations: [{ text: 'B' }] });
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });

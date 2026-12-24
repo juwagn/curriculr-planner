@@ -13,6 +13,7 @@ vi.mock('driver.js', () => ({ driver: mockDriver }));
 vi.mock('driver.js/dist/driver.css', () => ({}));
 
 import { TourManager } from './TourManager';
+import { TOUR_STEPS } from './tour-steps';
 
 describe('TourManager', () => {
   beforeEach(() => {
@@ -39,5 +40,12 @@ describe('TourManager', () => {
     useUiStore.setState({ tourPending: true });
     render(<TourManager />);
     expect(useUiStore.getState().tourPending).toBe(false);
+  });
+});
+
+describe('TOUR_STEPS', () => {
+  it('addresses users formally', () => {
+    const text = TOUR_STEPS.map((s) => `${s.popover?.title} ${s.popover?.description}`).join(' ');
+    expect(text).not.toMatch(/\b(du|dein\w*|dir|dich|wechsle|klicke|ziehe|wähle|öffne)\b/i);
   });
 });

@@ -1,10 +1,9 @@
 import { storage } from '@/lib/storage';
-import { iservLogout } from '@/lib/wp-auth-actions';
 import { loadWpConfig } from '@/lib/wp-sync-config';
-import { useAuthStore } from './auth';
 import { hasUnsafeLocalState, usePlannerStore } from './planner';
 import { closeDeletedPlan } from './planner-tabs';
 import { isUnsent } from './wp-local-copy';
+import { logoutFromWp } from './wp-session';
 import { useWpSyncStore } from './wpSync';
 import type { UUID } from '@/types';
 
@@ -49,14 +48,11 @@ function removeKeys(area: Storage): void {
 
 /** For shared computers: removes every trace of the app from this browser and logs out. */
 export function clearLocalData(): void {
-  const { token } = useAuthStore.getState();
-  const { baseUrl } = useWpSyncStore.getState().config;
   closeDeletedPlan();
   removeKeys(localStorage);
-  useAuthStore.getState().logout();
+  logoutFromWp();
   removeKeys(sessionStorage);
   useWpSyncStore.setState({
     config: loadWpConfig(), syncState: 'idle', message: '', conflict: null, pendingPull: null, missing: null,
   });
-  if (token && baseUrl) void iservLogout(baseUrl, token);
 }

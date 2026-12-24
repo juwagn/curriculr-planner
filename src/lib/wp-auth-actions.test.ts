@@ -61,7 +61,24 @@ describe('startIservLogin', () => {
   });
 });
 
+describe('startIservLogin: address', () => {
+  it.each(['http://schule.example', 'https://a:b@schule.example', 'https://schule.example/?x=1', 'https://schule.example/#x', 'javascript:alert(1)', ''])(
+    'does not start at %j and says why', async (address) => {
+      const assign = vi.fn();
+      await startIservLogin(address, { assign });
+      expect(assign).not.toHaveBeenCalled();
+      expect(sessionStorage.length).toBe(0);
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('https://'));
+    });
+});
+
 describe('iservLogout', () => {
+  it('sends no token without https', async () => {
+    const fetchImpl = vi.fn();
+    await iservLogout('http://schule.example', 'tok', fetchImpl);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('POSTs to the logout endpoint with a bearer token', async () => {
     const fetchImpl = vi.fn().mockResolvedValue({ ok: true });
     await iservLogout('https://schule.example', 'tok', fetchImpl as unknown as typeof fetch);

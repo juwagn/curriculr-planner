@@ -15,7 +15,8 @@ import { useJsonImport } from './useJsonImport';
 import { WpPlanList } from './WpPlanList';
 import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
-import { startIservLogin, iservLogout } from '@/lib/wp-auth-actions';
+import { startIservLogin } from '@/lib/wp-auth-actions';
+import { logoutFromWp } from '@/stores/wp-session';
 import { toast } from 'sonner';
 import type { PlannerDocument } from '@/types';
 
@@ -62,8 +63,6 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
 
   const authed = useAuthStore((s) => s.status === 'authenticated');
   const claims = useAuthStore((s) => s.claims);
-  const token = useAuthStore((s) => s.token);
-  const logout = useAuthStore((s) => s.logout);
   const config = useWpSyncStore((s) => s.config);
   const setConfig = useWpSyncStore((s) => s.setConfig);
 
@@ -77,11 +76,6 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
     const now = useWpSyncStore.getState().config;
     if (!now.enabled) setConfig({ ...now, enabled: true });
     if (now.baseUrl) void startIservLogin(now.baseUrl);
-  };
-  const handleLogout = () => {
-    const t = token;
-    logout();
-    if (config.baseUrl && t) void iservLogout(config.baseUrl, t);
   };
 
   const importIcs = async ({ events }: IcsReport) => {
@@ -117,7 +111,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
             baseUrl={config.baseUrl}
             onBaseUrlChange={(url) => setConfig({ ...useWpSyncStore.getState().config, baseUrl: url })}
             onLogin={handleLogin}
-            onLogout={handleLogout}
+            onLogout={logoutFromWp}
           />
 
           <div className="p-7">

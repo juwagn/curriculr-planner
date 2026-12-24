@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VERIFIER_KEY, challengeFor, createLoginChallenge, takeVerifier } from './login-binding';
+import { VERIFIER_KEY, challengeFor, createLoginChallenge, rememberLoginAddress, takeLoginAddress, takeVerifier } from './login-binding';
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -78,5 +78,19 @@ describe('takeVerifier', () => {
       throw new DOMException('blocked', 'SecurityError');
     });
     expect(takeVerifier()).toBeNull();
+  });
+});
+
+describe('address of the login', () => {
+  it('is returned once', () => {
+    expect(rememberLoginAddress('https://schule.example')).toBe(true);
+    expect(localStorage.length).toBe(0);
+    expect(takeLoginAddress()).toBe('https://schule.example');
+    expect(takeLoginAddress()).toBeNull();
+  });
+
+  it('reports a blocked or silent storage', () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {});
+    expect(rememberLoginAddress('https://schule.example')).toBe(false);
   });
 });

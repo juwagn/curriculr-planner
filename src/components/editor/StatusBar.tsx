@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { usePlannerStore } from '@/stores/planner';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { useAuthStore } from '@/stores/auth';
-import { endSessionIfExpired } from '@/stores/wp-session';
+import { endSessionIfExpired, wpAccess } from '@/stores/wp-session';
 import { useUiStore } from '@/stores/ui';
 import { startIservLogin } from '@/lib/wp-auth-actions';
-import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
+import { STAGE_DESCRIPTION, STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
 import { fetchLatestRevision, type LatestRevision } from '@/lib/wp-sync';
 import { relativeTime } from '@/hooks/usePresence';
 import { Button } from '@/components/ui/button';
@@ -14,17 +14,12 @@ import { ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { FORBIDDEN, SESSION_EXPIRED } from '@/lib/wp-messages';
 import { PublishDialog } from './PublishDialog';
+import { PublishNotice } from '@/components/sync/PublishNotice';
 
 const STAGE_COLOR: Record<WpStage, string> = {
   entwurf:     'var(--color-warning)',
   genehmigt:   'var(--color-marine-500)',
   oeffentlich: 'var(--color-status-green)',
-};
-
-const STAGE_DESCRIPTION: Record<WpStage, string> = {
-  entwurf:     'Nur für Sie sichtbar',
-  genehmigt:   'Kollegium sieht die Entwurf-Vorschau',
-  oeffentlich: 'Erscheint auf der Schulwebsite',
 };
 
 function formatPushedAt(iso: string): string {
@@ -64,8 +59,13 @@ export function StatusBar() {
     setPillOpen(open);
     if (!open || !link || !token) return;
     setLatest(null);
+    const access = wpAccess(config);
+    if (!access.ok) {
+      toast.warning(access.message, { id: 'wp-session' });
+      return;
+    }
     setLatestLoading(true);
-    const rev = await fetchLatestRevision(config, link.schoolyearKey, token);
+    const rev = await fetchLatestRevision(access.config, link.schoolyearKey, access.token);
     setLatestLoading(false);
     if (rev === 'unauthorized') {
       endSessionIfExpired('expired', token);
@@ -111,6 +111,7 @@ export function StatusBar() {
                   <span className="font-semibold text-[13px]">{STAGE_LABELS[stage]}</span>
                 </div>
                 <p className="text-[12px] text-[var(--color-ink-500)] -mt-1">{STAGE_DESCRIPTION[stage]}</p>
+                <PublishNotice />
                 <div className="border-t border-[var(--color-ink-200)] pt-2 space-y-1">
                   {latestLoading && <p className="text-[12px] text-[var(--color-ink-500)]">Lädt…</p>}
                   {!latestLoading && latest && (

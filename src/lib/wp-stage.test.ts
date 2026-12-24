@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { nextStage, availableActions, stageToSend, STAGE_LABELS } from './wp-stage';
+import { nextStage, availableActions, stageChoices, stageToSend, STAGE_DESCRIPTION, STAGE_LABELS } from './wp-stage';
 
 describe('wp-stage', () => {
   it('labels all three stages in German', () => {
@@ -33,5 +33,24 @@ describe('stageToSend', () => {
   });
   it('never lowers the stage someone else raised meanwhile', () => {
     expect(stageToSend('oeffentlich', 'freigeben')).toBe('oeffentlich');
+  });
+});
+
+describe('going back to a lower stage', () => {
+  it('offers every lower stage besides the next higher one', () => {
+    expect(stageChoices('entwurf').map((c) => c.target)).toEqual(['genehmigt']);
+    expect(stageChoices('genehmigt').map((c) => c.target)).toEqual(['oeffentlich', 'entwurf']);
+    expect(stageChoices('oeffentlich').map((c) => c.target)).toEqual(['genehmigt', 'entwurf']);
+  });
+  it('sends the lower stage and never raises it', () => {
+    expect(stageToSend('oeffentlich', 'zurueck-zu-intern')).toBe('genehmigt');
+    expect(stageToSend('oeffentlich', 'zurueck-zu-entwurf')).toBe('entwurf');
+    expect(stageToSend('entwurf', 'zurueck-zu-intern')).toBe('entwurf');
+  });
+});
+
+describe('texts', () => {
+  it('no stage promises who can see the plan', () => {
+    expect(Object.values(STAGE_DESCRIPTION).join(' ')).not.toMatch(/sichtbar|sieht|erscheint|nur für/i);
   });
 });

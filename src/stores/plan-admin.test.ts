@@ -66,7 +66,7 @@ describe('clear all local data', () => {
   it('removes every key of the app and the session, but nothing of others', async () => {
     localStorage.setItem('fremd', '1');
     sessionStorage.setItem('curriculr-planner:login-verifier', 'v');
-    useAuthStore.getState().setToken('tok', { sub: 'u', name: 'N', groups: [], exp: 9999999999 });
+    useAuthStore.getState().setToken('tok', { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, 'https://wp.test');
     usePlannerStore.getState().setDoc(await storage.loadDoc('a'));
     usePlannerStore.getState().updateMeta({ name: 'Geändert' });
     clearLocalData();

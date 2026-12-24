@@ -26,7 +26,7 @@ beforeEach(() => {
   localStorage.clear();
   usePlannerStore.getState().setDoc(null);
   useWpSyncStore.setState({ syncState: 'idle', message: '', conflict: null, pendingPull: null, missing: null });
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: null });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://wp.test' });
   sync().setConfig({ enabled: true, baseUrl: 'https://wp.test', links: {} });
 });
 
@@ -59,7 +59,7 @@ describe('SyncDialogs', () => {
     vi.mocked(fetchDoc).mockResolvedValue({ exists: true, doc: plan('a', 'Server'), version: 2, stage: 'entwurf' });
     render(<SyncDialogs onLoaded={() => {}} />);
     await sync().send(doc, 'freigeben');
-    expect(await screen.findByText(/ersetzt den Stand von Kim Muster auf WordPress.*Sichtbarkeit danach: Intern/)).toBeInTheDocument();
+    expect(await screen.findByText(/ersetzt den Stand von Kim Muster auf WordPress.*Stufe danach: Intern/)).toBeInTheDocument();
   });
 
   it('offers to create a deleted plan again or to drop the link', async () => {

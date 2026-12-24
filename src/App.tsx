@@ -10,23 +10,12 @@ import { storage } from '@/lib/storage';
 import { flushPendingSave, usePlannerStore } from '@/stores/planner';
 import { installPersistenceGuards } from '@/stores/planner-tabs';
 import { useUiStore } from '@/stores/ui';
-import { exchangeToken } from '@/lib/wp-auth';
-import { takeVerifier } from '@/lib/login-binding';
-import { useAuthStore, loadSession } from '@/stores/auth';
+import { useAuthStore } from '@/stores/auth';
+import { finishLogin, restoreSession } from '@/stores/wp-login';
 import { useWpSyncStore } from '@/stores/wpSync';
-import { loadWpConfig } from '@/lib/wp-sync-config';
 import { DEMO_DOC_ID, createDemoDoc } from '@/lib/demo';
 import { toast } from 'sonner';
 import type { PlannerDocument, UUID } from '@/types';
-
-/** decodeURIComponent throws on malformed input, which would leave the app on "Lädt…". */
-function decodeHashValue(value: string): string {
-  try {
-    return decodeURIComponent(value);
-  } catch {
-    return value;
-  }
-}
 
 type Route = 'loading' | 'welcome' | 'wizard' | 'editor';
 
@@ -43,32 +32,9 @@ export default function App() {
 
   useEffect(() => {
     async function boot() {
-      // Restore token from sessionStorage (survives hard reload, cleared on tab close)
-      const session = loadSession();
-      if (session) useAuthStore.getState().setToken(session.token, session.claims);
-
-      // Intercept SSO handoff: WP redirects back with #auth=<one-time-code> or #auth_error=<reason>
-      const hash = window.location.hash;
-      if (hash.startsWith('#auth_error=')) {
-        history.replaceState({}, '', location.pathname + location.search);
-        takeVerifier();
-        toast.error('Anmeldung abgelehnt — ' + decodeHashValue(hash.slice(12)));
-      } else if (hash.startsWith('#auth=')) {
-        // Strip from URL immediately to prevent reuse on reload
-        history.replaceState({}, '', location.pathname + location.search);
-        const verifier = takeVerifier();
-        const cfg = loadWpConfig();
-        if (!verifier) {
-          toast.error('Diese Anmeldung wurde nicht in diesem Tab begonnen. Bitte melden Sie sich erneut an.');
-        } else if (cfg.baseUrl) {
-          const result = await exchangeToken(cfg.baseUrl, decodeHashValue(hash.slice(6)), verifier);
-          if (result) {
-            useAuthStore.getState().setToken(result.token, result.claims);
-          } else {
-            toast.error('Anmeldung fehlgeschlagen — bitte erneut versuchen.');
-          }
-        }
-      }
+      restoreSession();
+      // Not awaited here: the local plan must show even if WordPress does not answer.
+      const login = finishLogin();
 
       // Normal doc routing
       const id = await storage.getActiveDoc();
@@ -80,18 +46,20 @@ export default function App() {
         const doc = await storage.loadDoc(id);
         setDoc(doc);
         setRoute('editor');
-        const wpState = useWpSyncStore.getState();
-        if (useAuthStore.getState().token && wpState.config.enabled && wpState.config.links[id]) {
-          void wpState.pull(id, setDoc).then((result) => {
-            if (result === 'error') toastSyncError(useWpSyncStore.getState().message);
-          });
-        }
       } catch {
         if (storage.getRawDoc(id) !== null) {
           toast.error('Der zuletzt geöffnete Plan lässt sich nicht lesen. Seine Daten bleiben in diesem Browser gespeichert.');
         }
         await storage.setActiveDoc(null);
         setRoute('welcome');
+        return;
+      }
+      await login;
+      const { config, pull } = useWpSyncStore.getState();
+      const isStillOpen = usePlannerStore.getState().doc?.schoolyear.id === id;
+      if (isStillOpen && useAuthStore.getState().token && config.enabled && config.links[id]) {
+        const result = await pull(id, setDoc);
+        if (result === 'error') toastSyncError(useWpSyncStore.getState().message);
       }
     }
     void boot();

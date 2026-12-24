@@ -3,7 +3,7 @@ import { useWpSyncStore } from '@/stores/wpSync';
 import { usePlannerStore } from '@/stores/planner';
 import { useAuthStore } from '@/stores/auth';
 import { testConnection, postProfileMap } from '@/lib/wp-sync';
-import { startIservLogin, iservLogout } from '@/lib/wp-auth-actions';
+import { startIservLogin } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
 import { isSameServer, normalizeBaseUrl, normalizeSjKey, sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
 import { countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
@@ -16,7 +16,7 @@ import { IcsImportDialog } from '@/components/import/IcsImportDialog';
 import { useCommittedInput } from '@/hooks/useCommittedInput';
 import { toast } from 'sonner';
 import { exportExcel, exportIcs } from '@/lib/export-plan';
-import { endSessionIfExpired } from '@/stores/wp-session';
+import { endSessionIfExpired, logoutFromWp, wpAccess } from '@/stores/wp-session';
 import type { PlanEvent } from '@/types';
 import { TriangleAlert } from 'lucide-react';
 
@@ -28,8 +28,6 @@ export function PublishTab() {
   const addEvents  = usePlannerStore((s) => s.addEvents);
   const authStatus = useAuthStore((s) => s.status);
   const claims     = useAuthStore((s) => s.claims);
-  const token      = useAuthStore((s) => s.token);
-  const logout     = useAuthStore((s) => s.logout);
 
   const [testState, setTestState] = useState({ msg: '', busy: false });
   const [pmStatus, setPmStatus]   = useState<'idle' | 'sending' | 'ok' | 'error'>('idle');
@@ -51,16 +49,19 @@ export function PublishTab() {
     if (now.enabled && now.baseUrl) void startIservLogin(now.baseUrl);
   }
 
-  function handleLogout() {
-    const currentToken = token;
-    logout();
-    if (config.baseUrl && currentToken) void iservLogout(config.baseUrl, currentToken);
+  function accessOrToast() {
+    const access = wpAccess(config);
+    if (access.ok) return access;
+    toast.warning(access.message, { id: 'wp-session' });
+    return null;
   }
 
   async function onTest() {
-    if (!token) return;
+    const access = accessOrToast();
+    if (!access) return;
+    const { token } = access;
     setTestState({ msg: 'Teste…', busy: true });
-    const r = await testConnection(config, token);
+    const r = await testConnection(access.config, token);
     setTestState({ msg: r.message, busy: false });
     endSessionIfExpired(r.reason, token);
     if (r.reason === 'expired') toast.warning(r.message, { id: 'wp-session' });
@@ -109,7 +110,10 @@ export function PublishTab() {
   }
 
   async function onSendProfileMap() {
-    if (!token || !docId || !link) return;
+    if (!docId || !link) return;
+    const access = accessOrToast();
+    if (!access) return;
+    const { config, token } = access;
     const sj    = link.schoolyearKey;
     const label = link.schoolyearLabel || link.schoolyearKey;
     setPmStatus('sending');
@@ -196,7 +200,7 @@ export function PublishTab() {
               </p>
               <div className="flex gap-2 flex-wrap">
                 <Button variant="outline" onClick={onTest} disabled={testState.busy}>Verbindung testen</Button>
-                <Button variant="outline" onClick={handleLogout}>Abmelden</Button>
+                <Button variant="outline" onClick={logoutFromWp}>Abmelden</Button>
               </div>
               {testState.msg && <p className="text-[13px]">{testState.msg}</p>}
             </div>
@@ -270,6 +274,10 @@ export function PublishTab() {
               <p className="text-[12px] font-semibold text-[var(--color-ink-700)]">
                 Kalender-Links (für IServ-Abo):
               </p>
+              <p className="rounded-md border border-[var(--cl-gold-500)] bg-[var(--cl-gold-100)] p-2 text-[12px] text-[var(--cl-on-gold)]">
+                Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen. Geben Sie Links nur an Personen weiter,
+                die alle Termine sehen dürfen.
+              </p>
               {provisionedCalendars.map((cal) => {
                 const feedUrl = cal.feedUrl;
                 return (
@@ -292,7 +300,10 @@ export function PublishTab() {
                       </button>
                     </>
                   ) : (
-                    <em className="text-[var(--color-ink-400)]">wird nach erstem Veröffentlichen gesetzt</em>
+                    <em className="text-[var(--color-ink-500)]">
+                      Noch kein Link. Er erscheint, sobald der Plan veröffentlicht und „Kalender einrichten“ erneut ausgeführt ist.
+                      Links zu anderen Servern werden nicht angezeigt.
+                    </em>
                   )}
                 </div>
               );

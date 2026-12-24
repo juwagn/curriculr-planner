@@ -6,12 +6,12 @@ import {
   isSameServer, loadWpConfig, resetMovedLinks, saveWpConfig, WP_CONFIG_KEY, type WpSyncConfig, type WpPlanLink,
 } from '@/lib/wp-sync-config';
 import { pushDoc, fetchDoc } from '@/lib/wp-sync';
-import { NOT_LINKED, NOT_LOGGED_IN, PLAN_MISSING, REQUEST_DROPPED, type RefusalReason } from '@/lib/wp-messages';
+import { NOT_LINKED, PLAN_MISSING, REQUEST_DROPPED, type RefusalReason } from '@/lib/wp-messages';
 import { useAuthStore } from '@/stores/auth';
 import { storage } from '@/lib/storage';
 import { flushPendingSave, hasUnsafeLocalState, usePlannerStore } from '@/stores/planner';
 import { hasOtherTabState, isUnsent, readLocalCopy, type LocalCopy } from './wp-local-copy';
-import { endSessionIfExpired } from './wp-session';
+import { endSessionIfExpired, endSessionIfMoved, wpAccess } from './wp-session';
 
 export type WpSyncState = 'idle' | 'sending' | 'synced' | 'conflict' | 'error';
 /** 'discarded': login, address or the plan changed during the request; nothing was taken over. */
@@ -92,11 +92,15 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
   };
 
   const prepare = (docId: UUID): Request | null => {
-    const { config } = get();
-    const token = useAuthStore.getState().token;
+    const access = wpAccess(get().config);
+    if (!access.ok) {
+      refuse(access.message, access.reason, '');
+      return null;
+    }
+    const { config, token } = access;
     const link = config.links[docId];
-    if (token && config.enabled && link) return { token, config, link };
-    fail(token ? NOT_LINKED : NOT_LOGGED_IN);
+    if (config.enabled && link) return { token, config, link };
+    fail(NOT_LINKED);
     return null;
   };
 
@@ -287,6 +291,7 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
       const before = get().config;
       if (!isSameServer(before.baseUrl, cfg.baseUrl)) set({ conflict: null, pendingPull: null, missing: null });
       storeConfig(resetMovedLinks(before, cfg));
+      endSessionIfMoved(cfg.baseUrl);
     },
 
     patchLink(docId, patch) {
@@ -327,7 +332,7 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
       if (!stage) return useAuthStore.getState().token ? 'error' : 'discarded';
       if (!conflict.serverStage) {
         // The user agreed without knowing the stage the plan will have.
-        set({ syncState: 'conflict', message: 'Bitte prüfen Sie die Sichtbarkeit und bestätigen Sie erneut.', conflict: { ...conflict, serverStage: stage } });
+        set({ syncState: 'conflict', message: 'Bitte prüfen Sie die Stufe und bestätigen Sie erneut.', conflict: { ...conflict, serverStage: stage } });
         return 'conflict';
       }
       const current = storedState(doc);
@@ -429,9 +434,10 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     clearMissing() { set({ missing: null, syncState: 'idle', message: '' }); },
 
     async loadFromWp(sj, name, setDocFn, signal) {
-      const { config } = get();
-      const token = useAuthStore.getState().token;
-      if (!token) return fail('Nicht angemeldet. Bitte mit IServ anmelden.');
+      if (!useAuthStore.getState().token) return fail('Nicht angemeldet. Bitte mit IServ anmelden.');
+      const access = wpAccess(get().config);
+      if (!access.ok) return refuse(access.message, access.reason, '');
+      const { config, token } = access;
       const loading = `„${name}“ wird von WordPress geladen…`;
       set({ syncState: 'sending', message: loading });
       const res = await fetchDoc(config, sj, token);
@@ -468,6 +474,10 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
 // Another tab changed or cleared the settings: working on with the old ones would bring them back.
 if (typeof window !== 'undefined') {
   window.addEventListener('storage', (e) => {
-    if (e.key === WP_CONFIG_KEY || e.key === null) useWpSyncStore.setState({ config: loadWpConfig() });
+    if (e.key === WP_CONFIG_KEY || e.key === null) {
+      const config = loadWpConfig();
+      useWpSyncStore.setState({ config });
+      endSessionIfMoved(config.baseUrl);
+    }
   });
 }

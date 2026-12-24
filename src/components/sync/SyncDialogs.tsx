@@ -135,8 +135,8 @@ function ConflictText({ conflict, openPlanName }: { conflict: ConflictInfo; open
           {load
             ? 'ändert nichts, weder auf diesem Gerät noch auf WordPress.'
             : `ersetzt den Stand${authorName ? ` von ${authorName}` : ''} auf WordPress durch Ihren.`}
-          {!load && serverStage && ` Sichtbarkeit danach: ${STAGE_LABELS[stageToSend(serverStage, action)]}.`}
-          {!load && !serverStage && ' Die Sichtbarkeit wird vor dem Senden abgefragt.'}
+          {!load && serverStage && ` Stufe danach: ${STAGE_LABELS[stageToSend(serverStage, action)]}.`}
+          {!load && !serverStage && ' Die Stufe wird vor dem Senden abgefragt.'}
         </Choice>
       </dl>
     </div></DialogDescription>

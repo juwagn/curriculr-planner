@@ -9,7 +9,7 @@ import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { usePresence, relativeTime } from '@/hooks/usePresence';
 import { useUiStore } from '@/stores/ui';
-import { iservLogout } from '@/lib/wp-auth-actions';
+import { logoutFromWp } from '@/stores/wp-session';
 import { pullFromWp } from '@/components/sync/pull-from-wp';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -29,21 +29,12 @@ export function EditorHeader({ onSwitchPlan }: Props) {
   const hasError = conflicts.some((c) => c.severity === 'error');
   const authStatus = useAuthStore((s) => s.status);
   const authClaims = useAuthStore((s) => s.claims);
-  const authToken = useAuthStore((s) => s.token);
-  const authLogout = useAuthStore((s) => s.logout);
-  const wpBaseUrl = useWpSyncStore((s) => s.config.baseUrl);
   const wpLinks = useWpSyncStore((s) => s.config.links);
   const openHelp = useUiStore((s) => s.openHelp);
   const [pulling, setPulling] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
-
-  function handleLogout() {
-    const currentToken = authToken;
-    authLogout();
-    if (wpBaseUrl && currentToken) void iservLogout(wpBaseUrl, currentToken);
-  }
 
   if (!doc) return null;
 
@@ -147,7 +138,7 @@ export function EditorHeader({ onSwitchPlan }: Props) {
             <div className="flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--cl-bg)] pl-3 text-[13px]">
               <span>{authClaims.name}</span>
               <button
-                onClick={handleLogout}
+                onClick={logoutFromWp}
                 aria-label="Abmelden"
                 title="Abmelden"
                 className="flex size-11 items-center justify-center rounded-full text-[var(--cl-ink-500)] hover:text-[var(--cl-ink-900)] lg:size-9"

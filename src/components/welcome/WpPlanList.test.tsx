@@ -12,7 +12,7 @@ import { fetchDoc, fetchDocList, type FetchDocResult } from '@/lib/wp-sync';
 
 beforeEach(() => {
   localStorage.clear();
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: null });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://wp.test' });
   useWpSyncStore.getState().setConfig({ enabled: true, baseUrl: 'https://wp.test', links: {} });
 });
 

@@ -4,7 +4,12 @@ import type { PlannerDocument } from '@/types';
 export type RefusalReason = 'expired' | 'forbidden';
 
 export const NOT_REACHABLE = 'WordPress nicht erreichbar — Internet/Adresse prüfen.';
-export const BAD_URL = 'WordPress-Adresse muss mit https:// beginnen.';
+export const BAD_URL =
+  'Die WordPress-Adresse ist ungültig. Sie muss mit https:// beginnen und darf weder Zugangsdaten noch „?“ oder „#“ enthalten.';
+export const TIMED_OUT = 'WordPress hat nicht rechtzeitig geantwortet. Bitte versuchen Sie es später erneut.';
+export const PUSH_TIMED_OUT =
+  'WordPress hat nicht rechtzeitig geantwortet. Es ist unklar, ob Ihr Stand angekommen ist. Bitte senden Sie ihn erneut.';
+export const ADDRESS_CHANGED = 'Die WordPress-Adresse hat sich geändert. Sie wurden abgemeldet. Bitte melden Sie sich erneut an.';
 export const SESSION_EXPIRED = 'Ihre Sitzung ist abgelaufen oder ungültig. Bitte erneut mit IServ anmelden.';
 export const FORBIDDEN =
   'Sie haben keine Berechtigung für die Pläne auf WordPress. Bitte wenden Sie sich an die Schulleitung ' +

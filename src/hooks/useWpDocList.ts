@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { fetchDocList, type DocListItem } from '@/lib/wp-sync';
 import { useAuthStore } from '@/stores/auth';
-import { endSessionIfExpired } from '@/stores/wp-session';
+import { endSessionIfExpired, wpAccess } from '@/stores/wp-session';
 import { useWpSyncStore } from '@/stores/wpSync';
 
 interface WpDocList {
@@ -22,8 +22,11 @@ export function useWpDocList(active: boolean): WpDocList {
 
   useEffect(() => {
     if (!key || !token) return;
+    // Ending the session, if it no longer fits, also ends the need for a list.
+    const access = wpAccess(useWpSyncStore.getState().config);
+    if (!access.ok) return;
     let stopped = false;
-    void fetchDocList(useWpSyncStore.getState().config, token).then(({ items, message, reason }) => {
+    void fetchDocList(access.config, access.token).then(({ items, message, reason }) => {
       if (stopped) return;
       endSessionIfExpired(reason, token);
       const text = message ?? (items.length === 0 ? 'Keine Pläne auf WordPress.' : null);

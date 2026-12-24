@@ -1,3 +1,5 @@
+import { apiBase } from './wp-address';
+
 export interface AppTokenClaims {
   sub: string;
   name: string;
@@ -8,9 +10,12 @@ export interface AppTokenClaims {
   aud?: string;
 }
 
+/** Codes live for a minute only, so there is no point in waiting longer. */
+const EXCHANGE_TIMEOUT_MS = 15_000;
+
 export type FetchLike = typeof fetch;
 
-function isAppTokenClaims(v: unknown): v is AppTokenClaims {
+export function isAppTokenClaims(v: unknown): v is AppTokenClaims {
   if (typeof v !== 'object' || v === null) return false;
   const c = v as Record<string, unknown>;
   return (
@@ -25,12 +30,18 @@ function isAppTokenClaims(v: unknown): v is AppTokenClaims {
   );
 }
 
+export function isExpired(claims: AppTokenClaims): boolean {
+  return claims.exp <= Date.now() / 1000;
+}
+
 function decodeJwtClaims(jwt: string): AppTokenClaims | null {
   const parts = jwt.split('.');
   if (parts.length !== 3) return null;
   try {
     const padded = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const parsed: unknown = JSON.parse(atob(padded));
+    // atob yields one character per byte; the content is UTF-8.
+    const bytes = Uint8Array.from(atob(padded), (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return isAppTokenClaims(parsed) ? parsed : null;
   } catch {
     return null;
@@ -43,12 +54,13 @@ export async function exchangeToken(
   verifier: string,
   fetchImpl: FetchLike = fetch,
 ): Promise<{ token: string; claims: AppTokenClaims } | null> {
-  const base = baseUrl.replace(/\/+$/, '');
   try {
-    const res = await fetchImpl(`${base}/wp-json/curriculr/v1/auth/token`, {
+    const res = await fetchImpl(`${apiBase(baseUrl)}/auth/token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exchange: exchangeCode, verifier }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(EXCHANGE_TIMEOUT_MS),
     });
     if (!res.ok) return null;
     const data = await res.json() as Record<string, unknown>;

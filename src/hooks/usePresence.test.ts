@@ -25,7 +25,7 @@ const baseConfig = {
 };
 
 beforeEach(() => {
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'me', name: 'Ich', groups: [], exp: 9999999999 } });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'me', name: 'Ich', groups: [], exp: 9999999999 }, baseUrl: 'https://example.com' });
   useWpSyncStore.setState({ config: baseConfig, syncState: 'idle', message: '', conflict: null });
   vi.useFakeTimers();
 });

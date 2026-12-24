@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { fetchDoc, fetchDocList, fetchLatestRevision, postProfileMap, pushDoc, testConnection } from './wp-sync';
 import type { WpSyncConfig } from './wp-sync-config';
 import { createEmptyDoc } from './empty-doc';
@@ -88,5 +88,54 @@ describe('400 with details', () => {
   it('explains the calendar limit', async () => {
     const r = await postProfileMap(cfg, 'tok', 'sj', 'x', [], answer(400, { code: 'limit_exceeded' }));
     expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(/höchstens 7/) });
+  });
+});
+
+describe('time limit', () => {
+  const late = (async () => { throw new DOMException('late', 'TimeoutError'); }) as unknown as typeof fetch;
+
+  it('says that WordPress did not answer in time', async () => {
+    for (const r of [await fetchDoc(cfg, 'sj', 'tok', late), await fetchDocList(cfg, 'tok', late), await testConnection(cfg, 'tok', late)]) {
+      expect(r.message).toMatch(/nicht rechtzeitig geantwortet/);
+    }
+  });
+
+  it('after sending, leaves open whether the plan arrived', async () => {
+    expect(await push(late)).toMatchObject({ status: 'error', message: expect.stringMatching(/unklar, ob/) });
+  });
+
+  it('covers slow content as well', async () => {
+    const slowBody = (async () => ({ ok: false, status: 409, json: async () => { throw new DOMException('late', 'TimeoutError'); } })) as unknown as typeof fetch;
+    expect(await push(slowBody)).toMatchObject({ message: expect.stringMatching(/nicht rechtzeitig/) });
+  });
+
+  it('every request has a limit and refuses redirects', async () => {
+    const f = vi.fn().mockRejectedValue(new Error('net'));
+    await push(f);
+    await fetchDoc(cfg, 'sj', 'tok', f);
+    await fetchDocList(cfg, 'tok', f);
+    await testConnection(cfg, 'tok', f);
+    await fetchLatestRevision(cfg, 'sj', 'tok', f);
+    await postProfileMap(cfg, 'tok', 'sj', 'x', [], f);
+    expect(f).toHaveBeenCalledTimes(6);
+    for (const [, init] of f.mock.calls as [string, RequestInit][]) {
+      expect(init.signal).toBeInstanceOf(AbortSignal);
+      expect(init.redirect).toBe('error');
+    }
+  });
+});
+
+describe('calendar links in answers', () => {
+  it('keeps only links of the own WordPress', async () => {
+    const calendars = [
+      { group: null, label: 'Alle', feedUrl: 'https://s.example/f.ics' },
+      { group: 'A', label: 'A', feedUrl: 'https://fremd.example/f.ics' },
+      { group: 'B', label: 'B', feedUrl: 'http://s.example/f.ics' },
+      { group: 'C', label: 'C', feedUrl: 'javascript:alert(1)' },
+      'kaputt',
+    ];
+    const r = await postProfileMap(cfg, 'tok', 'sj', 'x', [], answer(200, { calendars }));
+    expect(r.calendars?.map((c) => c.feedUrl)).toEqual(['https://s.example/f.ics', null, null, null]);
+    expect(await push(answer(200, { version: 4, feedUrl: 'https://fremd.example/f.ics' }))).toMatchObject({ status: 'ok', feedUrl: undefined });
   });
 });

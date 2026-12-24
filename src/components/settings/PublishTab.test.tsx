@@ -9,7 +9,7 @@ import { useWpSyncStore } from '@/stores/wpSync';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/wp-sync', () => ({ postProfileMap: vi.fn(), testConnection: vi.fn(), pushDoc: vi.fn(), fetchDoc: vi.fn() }));
-import { postProfileMap } from '@/lib/wp-sync';
+import { postProfileMap, testConnection } from '@/lib/wp-sync';
 
 const doc = createEmptyDoc('Muster', '2026/27', '2026-08-24', '2026-08-31', '2027-07-16');
 const id = doc.schoolyear.id;
@@ -28,7 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   usePlannerStore.setState({ doc: structuredClone(doc) });
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 } });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, baseUrl: 'https://wp.test' });
   store().setConfig({ enabled: true, baseUrl: 'https://wp.test', links: { [id]: link } });
 });
 
@@ -92,5 +92,23 @@ describe('PublishTab: set up calendars', () => {
     await setUp();
     expect(await screen.findByText('Keine Berechtigung')).toBeInTheDocument();
     expect(useAuthStore.getState().status).toBe('authenticated');
+  });
+});
+
+describe('PublishTab: calendar links', () => {
+  it('says that a link works without login', () => {
+    store().patchLink(id, { provisionedCalendars: [{ group: null, label: 'Alle', feedUrl: 'https://wp.test/f.ics' }] });
+    render(<PublishTab />);
+    expect(screen.getByText(/kann ihn ohne Anmeldung nutzen.*alle Termine sehen dürfen/)).toBeInTheDocument();
+  });
+});
+
+describe('PublishTab: requests', () => {
+  it('sends nothing if the login belongs to another address', async () => {
+    useAuthStore.setState({ baseUrl: 'https://andere.test' });
+    render(<PublishTab />);
+    await userEvent.click(screen.getByRole('button', { name: 'Verbindung testen' }));
+    expect(testConnection).not.toHaveBeenCalled();
+    expect(useAuthStore.getState().token).toBeNull();
   });
 });

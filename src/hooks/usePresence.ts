@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
-import { endSessionIfExpired } from '@/stores/wp-session';
+import { endSessionIfExpired, wpAccess } from '@/stores/wp-session';
 import { fetchLatestRevision, type LatestRevision } from '@/lib/wp-sync';
 import { FORBIDDEN, SESSION_EXPIRED } from '@/lib/wp-messages';
 
@@ -41,7 +41,13 @@ export function usePresence(docId: string | undefined): LatestRevision | null {
       const { config } = useWpSyncStore.getState();
       const link = config.links[id];
       if (!config.enabled || !link) { setLatest(null); return; }
-      const rev = await fetchLatestRevision(config, link.schoolyearKey, usedToken);
+      const access = wpAccess(config);
+      if (!access.ok) {
+        stop();
+        toast.warning(access.message, { id: 'wp-session' });
+        return;
+      }
+      const rev = await fetchLatestRevision(access.config, link.schoolyearKey, access.token);
       // The plan or the login changed during the request.
       if (stopped) return;
       if (rev === 'unauthorized') {

@@ -68,11 +68,15 @@ function FocusTargetsKeeper({
   return <span ref={ref} hidden />
 }
 
+const isToast = (target: EventTarget | null) =>
+  target instanceof Element && target.closest("[data-sonner-toaster]") !== null
+
 /**
  * Never taller than the viewport: the title row and the close button stay put,
  * the body scrolls and `DialogFooter` sticks to its lower edge.
  * `scrollBody={false}` is for dialogs with their own scrolling panes; children
  * then lay themselves out in the flex column.
+ * Width: `max-w-sm` unless the dialog passes its own unprefixed `max-w-*`.
  */
 function DialogContent({
   className,
@@ -80,6 +84,8 @@ function DialogContent({
   showCloseButton = true,
   scrollBody = true,
   onCloseAutoFocus,
+  onFocus,
+  onInteractOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
@@ -98,9 +104,23 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-popover text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-popover text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+          // Toasts lie above the dialog and stay usable.
+          if (isToast(event.detail.originalEvent.target)) event.preventDefault()
+        }}
+        onFocus={(event) => {
+          onFocus?.(event)
+          // The focus trap wraps around with preventScroll, which can leave the field out of sight.
+          // The sticky footer is always visible; scrolling to it would only move the body.
+          const { target, currentTarget } = event
+          if (target !== currentTarget && currentTarget.contains(target) && !target.closest('[data-slot="dialog-footer"]')) {
+            target.scrollIntoView?.({ block: "nearest", inline: "nearest" })
+          }
+        }}
         onCloseAutoFocus={(event) => {
           onCloseAutoFocus?.(event)
           if (event.defaultPrevented) return

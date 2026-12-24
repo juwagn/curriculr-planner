@@ -4,7 +4,13 @@ import userEvent from '@testing-library/user-event';
 import { EventModal } from './EventModal';
 import { createEmptyDoc, usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
+import { useHistoryStore } from '@/stores/history';
 import type { PlanEvent } from '@/types';
+import { toast } from 'sonner';
+
+vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
+
+type ToastOptions = { action: { label: string; onClick(): void } };
 
 function setup(availableGroups?: string[]) {
   const doc = createEmptyDoc('Muster-Gesamtschule', '2026/27', '2026-08-24', '2026-08-31', '2027-07-16');
@@ -236,5 +242,125 @@ describe('EventModal Formular', () => {
     edit();
     await userEvent.click(screen.getByRole('button', { name: 'Löschen' }));
     expect(screen.getByText(/Mit „Rückgängig“ holen Sie den Termin zurück/)).toBeInTheDocument();
+  });
+});
+
+describe('EventModal: Entwurf, Rückfrage, Rückmeldung', () => {
+  const doc = () => usePlannerStore.getState().doc!;
+  const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
+  const isOpen = () => useUiStore.getState().eventModalState.open;
+
+  function openWith(state: 'draft' | 'edit') {
+    const d = createEmptyDoc('Muster-Gesamtschule', '2026/27', '2026-08-24', '2026-08-31', '2027-07-16');
+    d.schoolyear.quarterBoundaries = ['2026-10-30', '2027-01-29', '2027-04-09'];
+    if (state === 'edit') {
+      d.events = [{ id: 'e1', title: 'Projekt', start: '2026-09-21', end: '2026-09-21', allDay: true, categoryId: d.categories[2].id, groups: [] }];
+    }
+    usePlannerStore.setState({ doc: d });
+    useHistoryStore.getState().reset();
+    vi.clearAllMocks();
+    useUiStore.setState({ currentQuarter: 1, viewMode: 'table', settingsModalOpen: false });
+    if (state === 'edit') useUiStore.getState().openEditEvent('e1');
+    else useUiStore.getState().openCreateEvent('2026-09-15', { title: 'Elternabend', categoryId: d.categories[2].id, groups: ['Eltern'] });
+    render(<EventModal />);
+  }
+
+  it.each(['Abbrechen', 'Escape'])('Entwurf aus Vorlage: %s hinterlässt nichts', async (how) => {
+    openWith('draft');
+    expect(screen.getByLabelText(/Titel/)).toHaveValue('Elternabend');
+    if (how === 'Escape') await userEvent.keyboard('{Escape}');
+    else await click('Abbrechen');
+    expect(isOpen()).toBe(false);
+    expect(doc().events).toEqual([]);
+    expect(useHistoryStore.getState().depth()).toBe(0);
+  });
+
+  it('Entwurf aus Vorlage: Speichern legt ihn auch ohne Änderung an', async () => {
+    openWith('draft');
+    await click('Speichern');
+    expect(doc().events).toMatchObject([{ title: 'Elternabend', start: '2026-09-15', end: '2026-09-15', categoryId: doc().categories[2].id, groups: ['Eltern'] }]);
+    expect(useHistoryStore.getState().depth()).toBe(1);
+  });
+
+  it('fragt bei Esc mit geänderten Eingaben zurück', async () => {
+    openWith('edit');
+    await userEvent.type(screen.getByLabelText(/Titel/), 'woche');
+    await userEvent.keyboard('{Escape}');
+    expect(isOpen()).toBe(true);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(/verwerfen/);
+    await click('Weiter bearbeiten');
+    expect(screen.getByLabelText(/Titel/)).toHaveValue('Projektwoche');
+    expect(screen.getByLabelText(/Titel/)).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    await click('Verwerfen');
+    expect(isOpen()).toBe(false);
+    expect(doc().events[0].title).toBe('Projekt');
+  });
+
+  it('fragt vor „Kategorien verwalten“ zurück', async () => {
+    openWith('edit');
+    await userEvent.type(screen.getByLabelText(/Titel/), 'woche');
+    await click('Kategorien verwalten');
+    expect(useUiStore.getState().settingsModalOpen).toBe(false);
+    await click('Verwerfen');
+    expect(useUiStore.getState()).toMatchObject({ settingsModalOpen: true, settingsTab: 'categories', eventModalState: { open: false } });
+  });
+
+  it('meldet einen Termin in einem anderen Quartal und zeigt ihn auf Wunsch', async () => {
+    openWith('edit');
+    fireEvent.change(screen.getByLabelText('Startdatum'), { target: { value: '2027-02-10' } });
+    await click('Speichern');
+    const [message, options] = vi.mocked(toast.success).mock.calls[0] as unknown as [string, ToastOptions];
+    expect(message).toContain('3. Quartal');
+    expect(options.action.label).toBe('Anzeigen');
+    act(() => options.action.onClick());
+    expect(useUiStore.getState().currentQuarter).toBe(3);
+  });
+
+  it('bleibt still, wenn der Termin sichtbar ist', async () => {
+    openWith('edit');
+    fireEvent.change(screen.getByLabelText('Startdatum'), { target: { value: '2026-10-05' } });
+    await click('Speichern');
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('bietet nach dem Löschen Rückgängig an, auch nach weiteren Änderungen', async () => {
+    openWith('edit');
+    await click('Löschen');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Löschen' }).at(-1)!);
+    expect(doc().events).toEqual([]);
+    const [message, options] = vi.mocked(toast).mock.calls[0] as unknown as [string, ToastOptions];
+    expect(message).toContain('gelöscht');
+    act(() => { usePlannerStore.getState().addAnnotation('2026-09-07', 'Später'); });
+    act(() => options.action.onClick());
+    expect(doc().events).toMatchObject([{ id: 'e1', title: 'Projekt' }]);
+    expect(doc().annotations).toHaveLength(1);
+    act(() => options.action.onClick());
+    expect(doc().events).toHaveLength(1);
+  });
+
+  it('fragt nicht, wenn alles wieder wie vorher ist', async () => {
+    openWith('edit');
+    await userEvent.type(screen.getByLabelText('Standort'), 'A{Backspace}');
+    await userEvent.type(screen.getByLabelText('Bemerkung'), 'A{Backspace}');
+    await userEvent.type(screen.getByLabelText(/Titel/), 'e{Backspace}');
+    await userEvent.keyboard('{Escape}');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('Rückgängig ordnet den Termin der Ersatzkategorie zu', async () => {
+    openWith('edit');
+    await click('Löschen');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Löschen' }).at(-1)!);
+    const [, options] = vi.mocked(toast).mock.calls[0] as unknown as [string, ToastOptions];
+    const [, , old, , replacement] = doc().categories;
+    act(() => {
+      const store = usePlannerStore.getState();
+      store.addAnnotation('2026-09-07', 'Später');
+      store.reassignCategory(old.id, replacement.id);
+      store.updateCategories(doc().categories.filter((c) => c.id !== old.id));
+      options.action.onClick();
+    });
+    expect(doc().events[0].categoryId).toBe(replacement.id);
   });
 });

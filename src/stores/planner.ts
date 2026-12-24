@@ -33,10 +33,14 @@ interface PlannerState {
   addEvents(list: PlanEvent[]): boolean;
   updateEvent(id: UUID, patch: Partial<PlanEvent>): boolean;
   deleteEvent(id: UUID): void;
+  /** Puts a deleted event back, in the replacement category if its own is gone. */
+  restoreEvent(e: PlanEvent): boolean;
 
   addAnnotation(weekStart: ISODate, text: string): UUID;
   updateAnnotation(id: UUID, patch: Pick<WeekAnnotation, 'text'>): void;
   deleteAnnotation(id: UUID): void;
+  /** Puts a deleted note back under its old id, at `index` within its week. */
+  restoreAnnotation(note: WeekAnnotation, index: number): void;
   moveAnnotation(id: UUID, weekStart: ISODate, beforeId?: UUID): void;
   reorderAnnotations(weekStart: ISODate, annotationIds: UUID[]): void;
 
@@ -52,7 +56,6 @@ interface PlannerState {
   addTemplate(t: EventTemplate): boolean;
   updateTemplate(id: UUID, patch: Partial<EventTemplate>): boolean;
   deleteTemplate(id: UUID): void;
-  createEventFromTemplate(templateId: UUID, date: ISODate): UUID | null;
 
   undo(): void;
   redo(): void;
@@ -101,21 +104,28 @@ function accept(schema: z.ZodType, part: unknown, where: PropertyKey): boolean {
   return false;
 }
 
+/** The category itself or, if it was deleted, the one that replaced it. */
+function resolveCategory(doc: PlannerDocument, categoryId: UUID): UUID {
+  const existing = new Set(doc.categories.map((c) => c.id));
+  let id = categoryId;
+  const seen = new Set<UUID>();
+  while (!existing.has(id) && !seen.has(id)) {
+    seen.add(id);
+    id = replacedCategories.get(id) ?? id;
+  }
+  return existing.has(id) ? id : doc.categories[0]?.id ?? categoryId;
+}
+
+function withExistingCategory(doc: PlannerDocument, event: PlanEvent): PlanEvent {
+  const categoryId = resolveCategory(doc, event.categoryId);
+  return categoryId === event.categoryId ? event : { ...event, categoryId };
+}
+
 /** Undo and redo restore events and notes; settings changed in between stay as they are. */
 function restoreContent(doc: PlannerDocument, target: PlannerDocument): PlannerDocument {
-  const existing = new Set(doc.categories.map((c) => c.id));
-  const resolve = (categoryId: UUID): UUID => {
-    let id = categoryId;
-    const seen = new Set<UUID>();
-    while (!existing.has(id) && !seen.has(id)) {
-      seen.add(id);
-      id = replacedCategories.get(id) ?? id;
-    }
-    return existing.has(id) ? id : doc.categories[0]?.id ?? categoryId;
-  };
   return {
     ...doc,
-    events: target.events.map((e) => (existing.has(e.categoryId) ? e : { ...e, categoryId: resolve(e.categoryId) })),
+    events: target.events.map((e) => withExistingCategory(doc, e)),
     annotations: target.annotations
   };
 }
@@ -217,6 +227,11 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     debouncedSave(get);
   },
 
+  restoreEvent(e) {
+    const doc = get().doc;
+    return doc !== null && get().addEvent(withExistingCategory(doc, e));
+  },
+
   addAnnotation(weekStart, text) {
     const doc = get().doc;
     if (!doc) return '';
@@ -270,6 +285,18 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ? { ...item, order: ranks.get(item.id) ?? item.order }
         : item
     ) } });
+    debouncedSave(get);
+  },
+
+  restoreAnnotation(note, index) {
+    const doc = get().doc;
+    if (!doc || doc.annotations.some((item) => item.id === note.id)) return;
+    snapshot(get);
+    lastAnnotationId = null;
+    const week = annotationsForWeek(doc.annotations, note.weekStart);
+    week.splice(index, 0, note);
+    const others = doc.annotations.filter((item) => item.weekStart !== note.weekStart);
+    set({ doc: { ...doc, annotations: [...others, ...week.map((item, order) => ({ ...item, order }))] } });
     debouncedSave(get);
   },
 
@@ -424,28 +451,6 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     if (!doc) return;
     set({ doc: { ...doc, templates: doc.templates.filter((t) => t.id !== id) } });
     debouncedSave(get);
-  },
-
-  createEventFromTemplate(templateId, date) {
-    const doc = get().doc;
-    if (!doc) return null;
-    const t = doc.templates.find((x) => x.id === templateId);
-    if (!t) return null;
-    const id = crypto.randomUUID();
-    const event: PlanEvent = {
-      id,
-      title: t.defaultTitle?.trim() || t.name,
-      start: date,
-      end: date,
-      allDay: t.allDay,
-      startTime: t.allDay ? undefined : t.startTime,
-      endTime: t.allDay ? undefined : t.endTime,
-      categoryId: t.categoryId,
-      notes: undefined,
-      location: undefined,
-      groups: [...t.defaultGroups]
-    };
-    return get().addEvent(event) ? id : null;
   },
 
   undo() {

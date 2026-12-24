@@ -9,6 +9,7 @@ import { usePlannerStore } from '@/stores/planner';
 import type { Category, EventTemplate } from '@/types';
 import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
+import { useReportUnsaved } from './unsaved';
 
 interface DraftForm {
   name: string;
@@ -57,7 +58,7 @@ function TemplateRow({ template: t, categories }: { template: EventTemplate; cat
         className="w-48"
       />
       <Select value={t.categoryId} onValueChange={(v) => updateTemplate(t.id, { categoryId: v })}>
-        <SelectTrigger className="w-44">
+        <SelectTrigger className="w-44" aria-label={`Kategorie für ${t.name}`}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -125,6 +126,9 @@ export function TemplatesTab() {
   const doc = usePlannerStore((s) => s.doc);
   const addTemplate = usePlannerStore((s) => s.addTemplate);
   const [draft, setDraft] = useState<DraftForm>(() => emptyDraft(doc?.categories[0]?.id ?? ''));
+  const uid = useId();
+  const inputId = (field: string) => `${uid}-${field}`;
+  useReportUnsaved(draft.name.trim() !== '');
 
   if (!doc) return null;
 
@@ -167,15 +171,15 @@ export function TemplatesTab() {
 
       <div className="space-y-3 rounded-[var(--radius-default)] border border-[var(--color-ink-200)] bg-[var(--color-paper-bg)] p-4">
         <h4 className="text-[13px] font-semibold text-[var(--color-marine-800)]">Neue Vorlage</h4>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label>Name</Label>
-            <Input value={draft.name} onChange={(e) => update('name', e.target.value)} placeholder="z.B. Gesamtkonferenz" />
+            <Label htmlFor={inputId('name')}>Name</Label>
+            <Input id={inputId('name')} value={draft.name} onChange={(e) => update('name', e.target.value)} placeholder="z.B. Gesamtkonferenz" />
           </div>
           <div>
-            <Label>Kategorie</Label>
+            <Label htmlFor={inputId('category')}>Kategorie</Label>
             <Select value={draft.categoryId} onValueChange={(v) => update('categoryId', v)}>
-              <SelectTrigger>
+              <SelectTrigger id={inputId('category')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -198,18 +202,18 @@ export function TemplatesTab() {
         {!draft.allDay && (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label>Startzeit</Label>
-              <Input type="time" value={draft.startTime} onChange={(e) => update('startTime', e.target.value)} />
+              <Label htmlFor={inputId('start')}>Startzeit</Label>
+              <Input id={inputId('start')} type="time" value={draft.startTime} onChange={(e) => update('startTime', e.target.value)} />
             </div>
             <div>
-              <Label>Endzeit</Label>
-              <Input type="time" value={draft.endTime} onChange={(e) => update('endTime', e.target.value)} />
+              <Label htmlFor={inputId('end')}>Endzeit</Label>
+              <Input id={inputId('end')} type="time" value={draft.endTime} onChange={(e) => update('endTime', e.target.value)} />
             </div>
           </div>
         )}
 
-        <div>
-          <Label>Gruppen</Label>
+        <div role="group" aria-labelledby={inputId('groups')}>
+          <Label id={inputId('groups')}>Gruppen</Label>
           <GroupChipsInput
             available={doc.availableGroups}
             value={draft.defaultGroups}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import type { Active, Announcements, DragStartEvent, Over, ScreenReaderInstructions } from '@dnd-kit/core';
 import { usePlannerStore } from '@/stores/planner';
@@ -12,8 +12,11 @@ import { EventModal } from '@/components/event-modal/EventModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { NotesSidebar } from './NotesSidebar';
 import { useUiStore } from '@/stores/ui';
+import { focusEventIfLost } from './plan-toasts';
 import { handleEditorDragEnd } from './useEditorDragEnd';
 import { cellCoordinateGetter, editorCollisionDetection, KEYBOARD_DRAG_CODES } from './keyboard-drag';
+import { getQuarterForDate, isWithinSchoolyear } from '@/lib/schoolweeks';
+import { todayIso } from '@/lib/plan-validation';
 import { useDisarmOnEscape } from './useDisarmOnEscape';
 import { format, parseISO } from 'date-fns';
 import { de } from 'date-fns/locale';
@@ -37,7 +40,7 @@ const screenReaderInstructions: ScreenReaderInstructions = {
 
 function dragLabel(active: Active): string {
   const type: unknown = active.data.current?.type;
-  return type === 'annotation' ? 'Anmerkung' : type === 'template' ? 'Vorlage' : 'Termin';
+  return type === 'annotation' ? 'Notiz' : type === 'template' ? 'Vorlage' : 'Termin';
 }
 
 const fmtDay = (iso: string) => format(parseISO(iso), 'EEEE, d. MMMM', { locale: de });
@@ -62,6 +65,14 @@ export function Editor({ onSwitchPlan }: Props) {
   const viewMode = useUiStore((s) => s.viewMode);
   const templatesSidebarOpen = useUiStore((s) => s.templatesSidebarOpen);
   const doc = usePlannerStore((s) => s.doc);
+  const docId = doc?.schoolyear.id;
+  // Opening a plan shows today's quarter. Keyed by the plan, so later edits and pulls keep the chosen one.
+  useEffect(() => {
+    const sy = usePlannerStore.getState().doc?.schoolyear;
+    if (!sy) return;
+    const today = todayIso();
+    useUiStore.getState().setQuarter(isWithinSchoolyear(today, sy) ? getQuarterForDate(today, sy) : 1);
+  }, [docId]);
   const [draggedTemplateId, setDraggedTemplateId] = useState<string | null>(null);
   const [draggedEventId, setDraggedEventId] = useState<string | null>(null);
   // Require a small drag distance so plain clicks (open/edit, arm template)
@@ -99,7 +110,8 @@ export function Editor({ onSwitchPlan }: Props) {
     const id = String(e.active.id);
     setDraggedTemplateId(id.startsWith('template:') ? id.slice('template:'.length) : null);
     // Only event-move drags get a follow-cursor preview; resize handles do not.
-    setDraggedEventId(id.startsWith('event:') ? id.slice('event:'.length) : null);
+    const data = e.active.data.current as { type?: string; eventId?: string } | undefined;
+    setDraggedEventId(data?.type === 'event' ? data.eventId ?? null : null);
   };
 
   return (
@@ -116,6 +128,8 @@ export function Editor({ onSwitchPlan }: Props) {
         onDragStart={onDragStart}
         onDragEnd={(e) => {
           handleEditorDragEnd(e);
+          // The moved block is a new element; keyboard users continue on it.
+          if (e.activatorEvent instanceof KeyboardEvent && draggedEventId) focusEventIfLost(draggedEventId);
           resetDrag();
         }}
         onDragCancel={resetDrag}

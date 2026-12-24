@@ -22,7 +22,7 @@ export const TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="view-toggle"]',
     popover: {
       title: 'Ansicht wechseln',
-      description: 'Hier wechseln Sie zwischen Wochentabelle (ein Quartal) und Jahresübersicht.',
+      description: '„Tabelle“ zeigt ein Quartal mit seinen Schulwochen, „Schuljahr“ alle Monate auf einen Blick.',
       side: 'bottom',
       align: 'end',
     },
@@ -31,7 +31,7 @@ export const TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="quarter-tabs"]',
     popover: {
       title: 'Quartals-Navigation',
-      description: 'Hier wechseln Sie zwischen Q1 und Q4. Jedes Quartal zeigt die zugehörigen Schulwochen.',
+      description: 'Mit Q1 bis Q4 wechseln Sie das Quartal. Jedes Quartal zeigt die zugehörigen Schulwochen.',
       side: 'bottom',
       align: 'start',
     },
@@ -58,7 +58,7 @@ export const TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="overflow-menu"]',
     popover: {
       title: 'Weitere Optionen',
-      description: 'Export (ICS, Excel, JSON-Backup, PDF), Hilfe und Einstellungen sind hier gebündelt.',
+      description: 'Hier stehen Export (ICS, JSON-Backup, Excel), PDF / Druck und Einstellungen. Die Hilfe öffnet das Fragezeichen daneben.',
       side: 'bottom',
       align: 'end',
     },

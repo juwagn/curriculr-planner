@@ -1,57 +1,88 @@
-# Curriculr Planner
+# Curricu:lr Planer
 
-Standalone web tool for school principals to create and publish an annual school schedule. Exports to WordPress (REST API) and IServ (ICS calendar subscription).
+Webwerkzeug für Schulleitungen, mit dem sie den Jahresterminplan nach Schulwochen erstellen und veröffentlichen.
 
-**Live:** `https://juwagn.github.io/curriculr-planner/`
+[![CI](https://github.com/juwagn/curriculr-planner/actions/workflows/ci.yml/badge.svg)](https://github.com/juwagn/curriculr-planner/actions/workflows/ci.yml)
 
-## Features
+**Planer öffnen:** <https://juwagn.github.io/curriculr-planner/>
 
-- Wizard to create a new school year plan (holidays, categories, groups)
-- Weekly table editor with drag-and-drop event placement
-- Year grid overview (months × days)
-- Undo/redo (Ctrl+Z / Ctrl+Shift+Z)
-- Event templates (drag/click-to-place)
-- Export: ICS, JSON backup, Excel (Konverter-compatible), PDF print
-- Multi-plan management
-- IServ SSO login (OIDC) — app-token RAM-only, never persisted
-- WordPress sync: push/pull with stage management (Entwurf → Genehmigt → Öffentlich)
-- Multi-user collaborative editing: sequential conflict resolution (409 + author info)
-- Presence indicator: "X hat vor N Min gespeichert" in editor header
-- Datenschutz/Vibecoding transparency tab in settings
+![Wochentabelle mit Schulwochen, Terminen, Ferien und Notizen eines Demo-Plans](docs/bilder/wochentabelle.png)
 
-## Development
+## Funktionen
+
+- **Assistent:** Schuljahr, Ferien, Quartale, Kategorien und Gruppen in drei Schritten einrichten
+- **Ferien und Feiertage:** für jedes Bundesland auf Klick abrufen
+- **Tabelle:** ein Quartal nach Schulwochen, mit Wochenende und Notizen
+- **Schuljahr:** alle Monate auf einen Blick
+- **Bearbeiten:** Termine ziehen, Vorlagen nutzen, Änderungen rückgängig machen, alles auch per Tastatur
+- **Hinweise:** Termine in den Ferien, am Wochenende oder außerhalb des Schuljahres erkennen
+- **Weitergeben:** Druck und PDF, Kalenderdatei (ICS), Excel-Datei für den Terminplan-Konverter
+- **Sichern:** Backup des ganzen Plans als Datei
+- **Gemeinsam arbeiten:** Pläne über das WordPress der Schule teilen, Anmeldung mit IServ
+
+## Für wen?
+
+Für Schulleitungen und Personen, die den Terminplan einer Schule pflegen.
+Eine Seite zur Entscheidung bietet die [Handreichung für Schulleitungen](docs/anleitung/handreichung-schulleitung.md).
+
+## Installation
+
+Zum Planen ist keine Installation nötig. Öffnen Sie die Adresse oben in einem aktuellen Browser.
+
+Zum Teilen über WordPress braucht die Schule das Plugin [Curricu:lr Terminplan](https://github.com/juwagn/curriculr-terminplan) und eine Anmeldung über IServ.
+
+Schulen können den Planer auch selbst bereitstellen:
+
+1. Laden Sie den Quellcode herunter und installieren Sie Node.js in der Version aus `.nvmrc`.
+2. Führen Sie `npm ci` und `npm run build` aus.
+3. Legen Sie den Inhalt von `dist/` auf Ihrem Webserver im Verzeichnis `/curriculr-planner/` ab. Den Pfad legt `vite.config.ts` fest.
+
+## Datenschutz
+
+**Datenklasse 1:** Termine, Gruppen sowie Namen oder Kürzel von Lehrkräften. Tragen Sie keine Schülerdaten ein.
+
+Pläne liegen im Browser des genutzten Geräts. Erst nach dem Veröffentlichen liegen sie auch auf dem WordPress der Schule.
+Verantwortlich ist die jeweilige Schule. Einzelheiten stehen in [DATENSCHUTZ.md](DATENSCHUTZ.md).
+
+## Hilfe
+
+- [Kurzanleitung](docs/anleitung/kurzanleitung.md) (eine Seite zum Ausdrucken)
+- [Plan anlegen](docs/anleitung/plan-anlegen.md)
+- [Termine und Notizen](docs/anleitung/termine-und-notizen.md)
+- [Sichern, exportieren, drucken und löschen](docs/anleitung/sichern-exportieren-drucken.md)
+- [Plan mit WordPress teilen und veröffentlichen](docs/anleitung/veroeffentlichen-wordpress.md)
+- [Termine für Eltern markieren](docs/anleitung/termine-fuer-eltern.md)
+- [Terminplan als Kalender abonnieren](docs/kalender-abo-anleitung.md)
+
+Fehler und Wünsche nehmen die [GitHub-Issues](https://github.com/juwagn/curriculr-planner/issues) auf, bitte ohne Schul- oder Personendaten.
+Für Sicherheitsfragen gilt [SECURITY.md](SECURITY.md). Curricu:lr ist ein ehrenamtliches Open-Source-Projekt ohne Supportvertrag.
+
+## Entwicklung
 
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:5173
-npm run test         # watch mode
-npm run test:run     # CI mode
 npm run typecheck
 npm run lint
-npm run build        # production bundle → dist/
-npm run preview      # serve dist/ locally
+npm run test:run
+npm run build        # Ergebnis in dist/
 ```
 
-## Stack
+Technik: React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui, dnd-kit, Zustand, Zod, Vitest und Testing Library.
+Paketverwaltung nur mit npm.
 
-- Vite + React 19 + TypeScript strict
-- Tailwind v4 + shadcn/ui
-- @dnd-kit (drag-drop)
-- Zustand (state) + react-hook-form + Zod (validation)
-- Vitest + Testing-Library
+- Aufbau und Konventionen: [CLAUDE.md](CLAUDE.md)
+- Produkt und Gestaltung: [PRODUCT.md](PRODUCT.md)
+- Änderungen: [CHANGELOG.md](CHANGELOG.md)
+- Release: [Release-Checkliste](docs/entwicklung/release-checkliste.md)
 
-## Architecture
+Jeder Stand auf `main` geht nach bestandener Prüfung automatisch auf GitHub Pages online.
 
-See [CLAUDE.md](CLAUDE.md) for full architecture documentation (store layout, storage layer, domain logic, conventions).
+## Lizenz
 
-## Deployment
+[MPL-2.0](LICENSE). Die Wortmarke Curricu:lr und das Logo sind von der Lizenz ausgenommen.
+Fremde Bestandteile nennt [THIRD_PARTY.md](THIRD_PARTY.md).
 
-GitHub Pages via `.github/workflows/deploy.yml`. Push to `main` → auto-deploy. Vite `base` = `/curriculr-planner/` in production.
+---
 
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md).
-
-## License
-
-MIT
+Teil der Curricu:lr-Familie

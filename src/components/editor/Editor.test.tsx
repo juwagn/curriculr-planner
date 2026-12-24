@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createEmptyDoc, usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
@@ -20,6 +20,8 @@ beforeEach(() => {
     notesSidebarOpen: false, templatesSidebarOpen: false, armedTemplateId: null
   });
   render(<Editor onSwitchPlan={() => {}} />);
+  // The editor opens in today's quarter; these tests look at the first one.
+  act(() => useUiStore.getState().setQuarter(1));
 });
 
 // first match: the drag overlay repeats the title while dragging
@@ -43,9 +45,9 @@ describe('Editor keyboard access', () => {
   });
 
   it('opens a note from its drag handle with Enter', async () => {
-    screen.getByRole('button', { name: 'Anmerkung ziehen' }).focus();
+    screen.getByRole('button', { name: 'Notiz ziehen' }).focus();
     await userEvent.keyboard('{Enter}');
-    expect(screen.getByRole('dialog', { name: /Anmerkungen/ })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Notizen/ })).toBeInTheDocument();
   });
 });
 
@@ -55,20 +57,20 @@ describe('Editor side panels', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByRole('button', { name: 'Anmerkungen schließen' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Notizen schließen' })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('complementary', { name: 'Anmerkungen' })).toBeNull();
+    expect(screen.queryByRole('complementary', { name: 'Notizen' })).toBeNull();
     expect(trigger).toHaveFocus();
   });
 
   it('Escape in the note dialog keeps the notes panel open', async () => {
     await userEvent.click(screen.getByRole('button', { name: 'Notizen' }));
-    const panel = screen.getByRole('complementary', { name: 'Anmerkungen' });
+    const panel = screen.getByRole('complementary', { name: 'Notizen' });
     await userEvent.click(within(panel).getByText('Raumplan prüfen'));
-    expect(screen.getByRole('dialog', { name: /Anmerkungen/ })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /Notizen/ })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('complementary', { name: 'Anmerkungen' })).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Notizen' })).toBeInTheDocument();
   });
 
   it('templates: aria-pressed marks the armed template, Escape disarms it', async () => {
@@ -87,5 +89,29 @@ describe('Editor week table semantics', () => {
   it('exposes the school week as row header', () => {
     expect(screen.getByRole('rowheader', { name: /Schulwoche 01/ })).toHaveAttribute('scope', 'row');
     for (const th of screen.getAllByRole('columnheader')) expect(th).toHaveAttribute('scope', 'col');
+  });
+});
+
+describe('Editor start quarter', () => {
+  afterEach(() => vi.useRealTimers());
+  const quarter = () => useUiStore.getState().currentQuarter;
+  const openOn = (today: Date, before: 1 | 2 | 3 | 4) => {
+    cleanup();
+    vi.useFakeTimers({ now: today, toFake: ['Date'] });
+    useUiStore.setState({ currentQuarter: before });
+    render(<Editor onSwitchPlan={() => {}} />);
+  };
+
+  it("opens a plan in today's quarter, later changes keep the chosen one", () => {
+    openOn(new Date(2027, 1, 10), 1);
+    expect(quarter()).toBe(3);
+    act(() => useUiStore.getState().setQuarter(2));
+    act(() => { usePlannerStore.getState().addAnnotation('2026-08-31', 'Neu'); });
+    expect(quarter()).toBe(2);
+  });
+
+  it('starts with the first quarter if today is outside the schoolyear', () => {
+    openOn(new Date(2026, 5, 1), 3);
+    expect(quarter()).toBe(1);
   });
 });

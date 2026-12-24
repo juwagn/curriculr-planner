@@ -1,8 +1,10 @@
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { Button } from './button';
+import { Toaster } from './sonner';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog';
 
 function Sample({ children }: { children?: React.ReactNode }) {
@@ -38,6 +40,17 @@ describe('DialogContent layout', () => {
     expect(screen.getByText('Speichern').parentElement).toHaveClass('sticky', 'bottom-0');
   });
 
+  it('lets a dialog choose its own width', () => {
+    render(
+      <Dialog open>
+        <DialogContent className="max-w-lg" aria-describedby={undefined}><DialogTitle>Breit</DialogTitle></DialogContent>
+      </Dialog>
+    );
+    const { className } = screen.getByRole('dialog');
+    expect(className).toContain('max-w-lg');
+    expect(className).not.toContain('max-w-sm');
+  });
+
   it('adds no second scroll container when the dialog scrolls its own panes', () => {
     render(
       <Dialog open>
@@ -47,6 +60,27 @@ describe('DialogContent layout', () => {
       </Dialog>
     );
     expect(screen.getByRole('dialog').querySelector('[data-slot=dialog-body]')).toBeNull();
+  });
+});
+
+describe('DialogContent focus visibility', () => {
+  it('scrolls the focused field into view (Radix focuses without scrolling)', () => {
+    const scroll = vi.fn();
+    const onFocus = vi.fn();
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined} onFocus={onFocus}>
+          <DialogTitle>Titel</DialogTitle>
+          <input aria-label="Feld" ref={(el) => { if (el) el.scrollIntoView = scroll; }} />
+        </DialogContent>
+      </Dialog>
+    );
+    onFocus.mockClear();
+    scroll.mockClear();
+    act(() => { screen.getByRole('button', { name: 'Schließen' }).focus(); });
+    act(() => { screen.getByLabelText('Feld').focus({ preventScroll: true }); });
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest', inline: 'nearest' });
+    expect(onFocus).toHaveBeenCalledTimes(2);
   });
 });
 
@@ -128,5 +162,27 @@ describe('Button inside dialogs', () => {
       </Dialog>
     );
     expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+  });
+});
+
+// Missing in jsdom; the toast calls it on pointerdown.
+HTMLElement.prototype.setPointerCapture ??= () => {};
+
+describe('Dialog and toasts', () => {
+  it('lets a toast action be clicked without closing the dialog', async () => {
+    const onOpenChange = vi.fn();
+    const undo = vi.fn();
+    render(
+      <>
+        <Toaster />
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent aria-describedby={undefined}><DialogTitle>Titel</DialogTitle></DialogContent>
+        </Dialog>
+      </>
+    );
+    act(() => { toast('Termin gelöscht.', { action: { label: 'Rückgängig', onClick: undo } }); });
+    await userEvent.click(await screen.findByText('Rückgängig'));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

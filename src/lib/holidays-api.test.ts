@@ -101,4 +101,28 @@ describe('fetchHolidays', () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 500, json: async () => [] })));
     await expect(fetchHolidays('DE-NW', '2026-08-10', '2027-07-15')).rejects.toThrow();
   });
+
+  const respond = (json: () => Promise<unknown>) =>
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => ({ ok: true, json: url.includes('/SchoolHolidays') ? json : async () => [] })));
+
+  it.each([
+    ['kein JSON', async () => { throw new SyntaxError('Unexpected token <'); }],
+    ['keine Liste', async () => ({ title: 'Wartung' })],
+    ['nur unlesbare Einträge', async () => [{ foo: 1 }]]
+  ])('meldet eine unlesbare Antwort verständlich (%s)', async (_, json) => {
+    respond(json);
+    await expect(fetchHolidays('DE-NW', '2026-08-10', '2027-07-15')).rejects.toThrow(/Antwort.*nicht lesbar/);
+  });
+
+  it('lässt ungültige Einträge aus', async () => {
+    respond(async () => [
+      schoolRaw,
+      { ...schoolRaw, startDate: null },
+      { ...schoolRaw, endDate: '2026-02-31' },
+      { ...schoolRaw, endDate: '2026-10-01' },
+      { ...schoolRaw, name: 'Herbst' }
+    ]);
+    const result = await fetchHolidays('DE-NW', '2026-08-10', '2027-07-15');
+    expect(result).toMatchObject([{ label: 'Herbstferien', start: '2026-10-12', end: '2026-10-24' }]);
+  });
 });

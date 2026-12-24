@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { DateInput } from '@/components/ui/date-input';
@@ -6,8 +6,21 @@ import { Label } from '@/components/ui/label';
 import type { Step1Data } from './wizard-state';
 import type { Holiday } from '@/types';
 import { HolidayFetchControl } from '@/components/settings/HolidayFetchControl';
-import { validateSchoolyear } from '@/lib/plan-validation';
-import { X } from 'lucide-react';
+import { validateSchoolyear, type FieldProblem } from '@/lib/plan-validation';
+import { FieldError } from '@/components/ui/field-error';
+import { Plus, X } from 'lucide-react';
+
+const DATE_FIELDS = [
+  ['firstSchoolDay', 'Erster Schultag (SW 00)'],
+  ['firstTeachingDay', 'Erster Unterrichtstag (SW 01)'],
+  ['lastSchoolDay', 'Letzter Schultag']
+] as const;
+
+const HOLIDAY_FIELDS = [
+  ['label', 'Ferienbezeichnung'],
+  ['start', 'Ferienbeginn'],
+  ['end', 'Ferienende']
+] as const;
 
 const DEFAULT_HOLIDAYS = (): Holiday[] => [
   { id: crypto.randomUUID(), label: 'Herbstferien', start: '', end: '', type: 'ferien' },
@@ -21,11 +34,31 @@ interface Props {
   initial: Step1Data;
   onCancel(): void;
   onNext(data: Step1Data): void;
+  /** Receives the unfinished input after every change. */
+  onChange?(data: Step1Data): void;
 }
 
-export function Step1Schoolyear({ initial, onCancel, onNext }: Props) {
-  const [data, setData] = useState<Step1Data>(initial);
-  const [error, setError] = useState<string | null>(null);
+const inputId = (field: string) => `wizard-${field}`;
+const errorId = 'wizard-step1-error';
+
+export function Step1Schoolyear({ initial, onCancel, onNext, onChange }: Props) {
+  const [data, setState] = useState<Step1Data>(initial);
+  const [problem, setProblem] = useState<FieldProblem | null>(null);
+
+  useEffect(() => onChange?.(data), [data, onChange]);
+
+  // Any correction may solve the problem (some rules compare two fields), so the message goes.
+  const setData = (change: (d: Step1Data) => Step1Data) => {
+    setProblem(null);
+    setState(change);
+  };
+
+  const fieldProps = (field: string) => ({
+    id: inputId(field),
+    ...(problem?.field === field ? { 'aria-invalid': true as const, 'aria-describedby': errorId } : {})
+  });
+  const errorFor = (...fields: string[]) =>
+    problem && fields.includes(problem.field) && <FieldError id={errorId} role="alert">{problem.message}</FieldError>;
 
   const update = <K extends keyof Step1Data>(key: K, value: Step1Data[K]) => {
     setData((d) => ({ ...d, [key]: value }));
@@ -50,72 +83,45 @@ export function Step1Schoolyear({ initial, onCancel, onNext }: Props) {
   };
 
   const handleNext = () => {
-    if (!data.name.trim()) return setError('Plan-Name erforderlich');
     // Rows without any date are unused suggestions, not mistakes.
     const holidays = data.holidays.filter((h) => h.start || h.end);
-    const problem = validateSchoolyear({ ...data, holidays });
-    if (problem) return setError(problem.message);
-    setError(null);
-    onNext({ ...data, holidays });
+    const found = data.name.trim()
+      ? validateSchoolyear({ ...data, holidays })
+      : { field: 'name', message: 'Bitte einen Namen für den Plan eingeben.' };
+    setProblem(found);
+    if (found) document.getElementById(inputId(found.field))?.focus();
+    else onNext({ ...data, holidays });
   };
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <Label htmlFor="label">Schuljahr</Label>
-          <Input id="label" value={data.label} onChange={(e) => update('label', e.target.value)} placeholder="2026/27" />
+          <Label htmlFor={inputId('label')} className="mb-1.5">Schuljahr</Label>
+          <Input {...fieldProps('label')} value={data.label} onChange={(e) => update('label', e.target.value)} placeholder="2026/27" />
+          {errorFor('label')}
         </div>
         <div>
-          <Label htmlFor="name">Plan-Name</Label>
-          <Input id="name" value={data.name} onChange={(e) => update('name', e.target.value)} />
+          <Label htmlFor={inputId('name')} className="mb-1.5">Plan-Name</Label>
+          <Input {...fieldProps('name')} value={data.name} onChange={(e) => update('name', e.target.value)} />
+          {errorFor('name')}
         </div>
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-[12px] font-semibold text-[var(--color-ink-500)]">
-          Eckdaten
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-[260px_200px] gap-x-3 gap-y-1 sm:gap-y-3 items-center">
-          <Label>
-            Erster Schultag (SW 00){' '}
-            {!data.firstSchoolDay && (
-              <span className="text-[var(--color-status-red)]" aria-hidden>
-                *
-              </span>
-            )}
-          </Label>
-          <DateInput
-            aria-required
-            data-invalid={!data.firstSchoolDay || undefined}
-            style={!data.firstSchoolDay ? { borderColor: 'var(--color-status-red)' } : undefined}
-            value={data.firstSchoolDay}
-            onValueChange={(v) => update('firstSchoolDay', v)}
-          />
-          <Label>Erster Unterrichtstag (SW 01)</Label>
-          <DateInput
-            value={data.firstTeachingDay}
-            onValueChange={(v) => update('firstTeachingDay', v)}
-          />
-          <Label>
-            Letzter Schultag{' '}
-            {!data.lastSchoolDay && (
-              <span className="text-[var(--color-status-red)]" aria-hidden>
-                *
-              </span>
-            )}
-          </Label>
-          <DateInput
-            aria-required
-            data-invalid={!data.lastSchoolDay || undefined}
-            style={!data.lastSchoolDay ? { borderColor: 'var(--color-status-red)' } : undefined}
-            value={data.lastSchoolDay}
-            onValueChange={(v) => update('lastSchoolDay', v)}
-          />
+        <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Eckdaten</h3>
+        <div className="grid gap-4 md:grid-cols-3">
+          {DATE_FIELDS.map(([field, label]) => (
+            <div key={field}>
+              <Label htmlFor={inputId(field)} className="mb-1.5">{label}</Label>
+              <DateInput {...fieldProps(field)} required value={data[field]} onValueChange={(v) => update(field, v)} />
+              {errorFor(field)}
+            </div>
+          ))}
         </div>
         {(!data.firstSchoolDay || !data.lastSchoolDay) && (
-          <p className="text-[13px] text-[var(--color-status-red)]">
-            * Pflichtfeld — Erster und Letzter Schultag werden für den Ferien-Abruf benötigt.
+          <p className="text-[13px] text-[var(--color-ink-500)]">
+            Alle drei Daten sind Pflicht. Für den Ferien-Abruf genügen der erste und der letzte Schultag.
           </p>
         )}
       </div>
@@ -129,56 +135,38 @@ export function Step1Schoolyear({ initial, onCancel, onNext }: Props) {
       />
 
       <div className="space-y-3">
-        <h3 className="text-[12px] font-semibold text-[var(--color-ink-500)]">
-          Ferien
-        </h3>
+        <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Ferien</h3>
         {data.holidays.map((h) => (
-          <div key={h.id} className="grid grid-cols-1 gap-2 rounded-lg border border-[var(--cl-line)] p-3 sm:grid-cols-[160px_180px_180px_auto] sm:items-center sm:border-0 sm:p-0">
-            <div>
-              <Label htmlFor={`h-label-${h.id}`} className="sm:sr-only">Bezeichnung</Label>
-              <Input
-                id={`h-label-${h.id}`}
-                value={h.label}
-                onChange={(e) => updateHoliday(h.id, { label: e.target.value })}
-                placeholder="Label"
-              />
-            </div>
-            <div>
-              <Label htmlFor={`h-start-${h.id}`} className="sm:sr-only">Von</Label>
-              <DateInput id={`h-start-${h.id}`} value={h.start} onValueChange={(v) => updateHoliday(h.id, { start: v })} />
-            </div>
-            <div>
-              <Label htmlFor={`h-end-${h.id}`} className="sm:sr-only">Bis</Label>
-              <DateInput id={`h-end-${h.id}`} value={h.end} onValueChange={(v) => updateHoliday(h.id, { end: v })} />
-            </div>
-            <Button variant="ghost" size="icon" className="justify-self-end sm:justify-self-auto" onClick={() => removeHoliday(h.id)} title="Entfernen" aria-label="Ferien entfernen">
+          <div key={h.id} className="grid grid-cols-1 gap-2 rounded-lg border border-[var(--cl-line)] p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-center sm:border-0 sm:p-0">
+            {HOLIDAY_FIELDS.map(([field, label]) => {
+              const id = `${h.id}:${field}`;
+              const change = (v: string) => updateHoliday(h.id, { [field]: v });
+              const common = { ...fieldProps(id), 'aria-label': `${label}${h.label ? `, ${h.label}` : ''}`, value: h[field] };
+              return (
+                <div key={field}>
+                  <Label htmlFor={inputId(id)} className="mb-1 sm:sr-only">{label}</Label>
+                  {field === 'label'
+                    ? <Input {...common} onChange={(e) => change(e.target.value)} placeholder="z.B. Herbstferien" />
+                    : <DateInput {...common} onValueChange={change} />}
+                </div>
+              );
+            })}
+            <Button variant="ghost" size="icon" className="justify-self-end sm:justify-self-auto" onClick={() => removeHoliday(h.id)} title="Entfernen" aria-label={`${h.label || 'Ferienzeile'} entfernen`}>
               <X aria-hidden="true" />
             </Button>
+            {problem?.field.startsWith(`${h.id}:`) && (
+              <div className="sm:col-span-full">{errorFor(problem.field)}</div>
+            )}
           </div>
         ))}
         <Button variant="outline" size="sm" onClick={addHoliday}>
-          + Ferien-Block
+          <Plus aria-hidden="true" /> Ferien hinzufügen
         </Button>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="p-3 rounded-[var(--radius-default)] text-[13px]"
-          style={{
-            background: 'var(--color-danger-bg)',
-            color: 'var(--color-status-red)'
-          }}
-        >
-          {error}
-        </div>
-      )}
-
       <div className="flex justify-between pt-4 border-t border-[var(--color-ink-200)]">
-        <Button variant="ghost" onClick={onCancel}>
-          Abbrechen
-        </Button>
-        <Button onClick={handleNext}>Weiter →</Button>
+        <Button variant="ghost" onClick={onCancel}>Abbrechen</Button>
+        <Button onClick={handleNext}>Weiter</Button>
       </div>
     </div>
   );

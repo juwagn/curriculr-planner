@@ -5,6 +5,7 @@ import { Wizard } from '@/components/wizard/Wizard';
 import { Editor } from '@/components/editor/Editor';
 import { PlanSwitcherDialog } from '@/components/welcome/PlanSwitcherDialog';
 import { SyncDialogs } from '@/components/sync/SyncDialogs';
+import { toastSyncError } from '@/components/sync/pull-from-wp';
 import { storage } from '@/lib/storage';
 import { flushPendingSave, usePlannerStore } from '@/stores/planner';
 import { installPersistenceGuards } from '@/stores/planner-tabs';
@@ -81,7 +82,9 @@ export default function App() {
         setRoute('editor');
         const wpState = useWpSyncStore.getState();
         if (useAuthStore.getState().token && wpState.config.enabled && wpState.config.links[id]) {
-          void wpState.pull(id, setDoc);
+          void wpState.pull(id, setDoc).then((result) => {
+            if (result === 'error') toastSyncError(useWpSyncStore.getState().message);
+          });
         }
       } catch {
         if (storage.getRawDoc(id) !== null) {
@@ -160,7 +163,7 @@ export default function App() {
         <Welcome
           onCreateNew={() => setRoute('wizard')}
           onOpenDoc={(id) => void openDoc(id)}
-          onImportJson={(doc) => void importDoc(doc)}
+          onImportJson={importDoc}
           onStartDemo={() => void openDemo()}
           onStartTour={startTour}
           onEnterEditor={() => setRoute('editor')}

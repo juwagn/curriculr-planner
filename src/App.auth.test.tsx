@@ -116,6 +116,20 @@ describe('return from IServ login', () => {
     expect(sessionStorage.getItem(VERIFIER_KEY)).toBeNull();
   });
 
+  it('says once why the plan could not be refreshed on start', async () => {
+    const doc = createDemoDoc();
+    const id = doc.schoolyear.id;
+    await storage.saveDoc(doc);
+    await storage.setActiveDoc(id);
+    useWpSyncStore.getState().setConfig({
+      enabled: true, baseUrl: BASE, links: { [id]: { schoolyearKey: 'sj', schoolyearLabel: 'x', stage: 'entwurf', knownVersion: 3 } },
+    });
+    useAuthStore.getState().setToken(makeJwt('old'), claims('old'));
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 403, json: async () => ({}) }));
+    renderReturn('');
+    expect(await screen.findAllByText(/keine Berechtigung/)).toHaveLength(1);
+  });
+
   it('keeps the open plan and its WordPress link after the return', async () => {
     const doc = createDemoDoc();
     const id = doc.schoolyear.id;

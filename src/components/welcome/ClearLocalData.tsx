@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { clearLocalData, summarizeLocalData, type LocalDataSummary } from '@/stores/plan-admin';
 import { downloadLocalPlan } from '@/stores/wp-local-copy';
 
@@ -36,7 +36,7 @@ export function ClearLocalData({ onCleared }: Props) {
             <DialogTitle>Alle lokalen Daten löschen?</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-[14px] leading-5 text-[var(--color-ink-900)]">
-            <p className="m-0">Für gemeinsam genutzte Computer. In diesem Browser werden gelöscht:</p>
+            <DialogDescription className="m-0 text-[14px] text-[var(--color-ink-900)]">Für gemeinsam genutzte Computer. In diesem Browser werden gelöscht:</DialogDescription>
             <ul className="m-0 flex list-disc flex-col gap-1 pl-5">
               <li>{summary?.planCount === 1 ? '1 Plan' : `${summary?.planCount} Pläne`} mit allen Terminen und Notizen</li>
               <li>WordPress-Adresse, Verknüpfungen und Kalender-Links</li>

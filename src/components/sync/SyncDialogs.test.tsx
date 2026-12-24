@@ -71,6 +71,7 @@ describe('SyncDialogs', () => {
     vi.mocked(pushDoc).mockResolvedValue({ status: 'ok', version: 1 });
     render(<SyncDialogs onLoaded={() => {}} />);
     expect(screen.getByRole('button', { name: 'Verknüpfung lösen' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveFocus();
     await click('Neu anlegen');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(vi.mocked(pushDoc).mock.calls[0][3]).toBe(0);

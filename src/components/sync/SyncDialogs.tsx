@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { STAGE_LABELS, stageToSend } from '@/lib/wp-stage';
 import { usePlannerStore } from '@/stores/planner';
 import { downloadLocalPlan, type LocalCopy } from '@/stores/wp-local-copy';
@@ -46,6 +46,7 @@ function toastError(fallback: string) {
 
 function toastSendResult(result: SendResult, success: string) {
   if (result === 'synced') toast.success(success);
+  else if (result === 'conflict' || result === 'discarded') toast.info(useWpSyncStore.getState().message);
   else if (result === 'error') toastError('Senden fehlgeschlagen.');
 }
 
@@ -116,7 +117,7 @@ function ConflictText({ conflict, openPlanName }: { conflict: ConflictInfo; open
   const samePlan = serverDoc.schoolyear.id === docId;
   const saved = savedAt ? when(savedAt) : '';
   return (
-    <div className={`flex flex-col gap-3 ${textClass}`}>
+    <DialogDescription asChild className={`flex flex-col gap-3 ${textClass}`}><div>
       <p className="m-0">
         Auf WordPress: „{serverDoc.meta.name}“, Version {serverVersion}
         {authorName && <>, gespeichert von <strong className="font-semibold">{authorName}</strong></>}
@@ -135,9 +136,10 @@ function ConflictText({ conflict, openPlanName }: { conflict: ConflictInfo; open
             ? 'ändert nichts, weder auf diesem Gerät noch auf WordPress.'
             : `ersetzt den Stand${authorName ? ` von ${authorName}` : ''} auf WordPress durch Ihren.`}
           {!load && serverStage && ` Sichtbarkeit danach: ${STAGE_LABELS[stageToSend(serverStage, action)]}.`}
+          {!load && !serverStage && ' Die Sichtbarkeit wird vor dem Senden abgefragt.'}
         </Choice>
       </dl>
-    </div>
+    </div></DialogDescription>
   );
 }
 
@@ -162,10 +164,10 @@ function OlderVersionDialog({ onLoaded }: Props) {
         <DialogHeader>
           <DialogTitle>Ältere Version laden?</DialogTitle>
         </DialogHeader>
-        <p className={`m-0 ${textClass}`}>
+        <DialogDescription className={`m-0 ${textClass}`}>
           WordPress hat Version {pendingPull?.version}, aber hier ist bereits Version{' '}
           {pendingPull?.knownVersion} bekannt. Ihr aktueller lokaler Stand wird überschrieben.
-        </p>
+        </DialogDescription>
         {pendingPull?.replaced && <BackupButton copy={pendingPull.replaced} />}
         <DialogFooter>
           <Button variant="outline" onClick={cancelPull}>Abbrechen</Button>
@@ -193,14 +195,21 @@ function MissingDialog() {
 
   return (
     <Dialog open={plan !== null} onOpenChange={(o) => { if (!o && !busy) clearMissing(); }}>
-      <DialogContent className={wide}>
+      <DialogContent
+        className={wide}
+        // Neither answer should be one careless Enter away.
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          (e.currentTarget as HTMLElement).focus();
+        }}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <TriangleAlert className="size-5 shrink-0 text-[var(--cl-warning)]" aria-hidden="true" />
             Der Plan ist auf WordPress nicht mehr vorhanden
           </DialogTitle>
         </DialogHeader>
-        <div className={`flex flex-col gap-3 ${textClass}`}>
+        <DialogDescription asChild className={`flex flex-col gap-3 ${textClass}`}><div>
           <p className="m-0">
             „{plan?.meta.name}“ wurde dort gelöscht. Auf diesem Gerät ist der Plan vollständig erhalten.
           </p>
@@ -211,7 +220,7 @@ function MissingDialog() {
             </Choice>
             <Choice label="Verknüpfung lösen">behält den Plan nur auf diesem Gerät.</Choice>
           </dl>
-        </div>
+        </div></DialogDescription>
         <DialogFooter>
           <Button variant="outline" disabled={busy} onClick={() => { if (missing) removeLink(missing.docId); }}>
             Verknüpfung lösen

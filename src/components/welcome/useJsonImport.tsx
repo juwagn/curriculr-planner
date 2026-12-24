@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { storage } from '@/lib/storage';
 import type { PlannerDocument } from '@/types';
 
@@ -39,9 +39,9 @@ export function useJsonImport(onImport: (doc: PlannerDocument) => void): { pickF
           <DialogHeader>
             <DialogTitle>Bestehenden Plan überschreiben?</DialogTitle>
           </DialogHeader>
-          <p className="m-0 text-[14px] text-[var(--color-ink-500)]">
+          <DialogDescription className="m-0 text-[14px] text-[var(--color-ink-500)]">
             Dieser Plan liegt bereits auf diesem Gerät. Das Backup „{pending?.meta.name}“ überschreibt ihn unwiderruflich.
-          </p>
+          </DialogDescription>
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setPending(null)}>Abbrechen</Button>
             <Button

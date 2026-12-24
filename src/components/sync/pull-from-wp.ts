@@ -1,8 +1,15 @@
 import { toast } from 'sonner';
 import { usePlannerStore } from '@/stores/planner';
 import { useWpSyncStore } from '@/stores/wpSync';
+import { FORBIDDEN, SESSION_EXPIRED } from '@/lib/wp-messages';
 import type { LatestRevision } from '@/lib/wp-sync';
 import type { UUID } from '@/types';
+
+/** The same refusal can come from several requests at once; it is shown once. */
+export function toastSyncError(message: string): void {
+  const id = message === SESSION_EXPIRED ? 'wp-session' : message === FORBIDDEN ? 'wp-forbidden' : undefined;
+  toast.error(message, { id });
+}
 
 /** Loads the current state from WordPress and says how it went. Questions are asked by SyncDialogs. `latest`: who saved, if known. */
 export async function pullFromWp(docId: UUID, latest?: LatestRevision | null): Promise<void> {
@@ -13,7 +20,7 @@ export async function pullFromWp(docId: UUID, latest?: LatestRevision | null): P
   }
   if (result === 'pulled') toast.success('Aktueller Stand von WordPress geladen.');
   else if (result === 'up-to-date') toast.info('Auf WordPress gibt es keine neuere Version.');
-  else if (result === 'discarded') toast.info('Der Plan wurde während des Ladens geändert. Bitte laden Sie erneut.');
+  else if (result === 'discarded') toast.info(message);
   else if (result === 'not-found' && !missing) toast.info(message);
-  else if (result === 'error') toast.error(message || 'Laden fehlgeschlagen.');
+  else if (result === 'error') toastSyncError(message || 'Laden fehlgeschlagen.');
 }

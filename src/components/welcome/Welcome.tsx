@@ -45,7 +45,8 @@ function WelcomeTab({ id, label, icon, source, onSelect }: TabProps) {
 interface Props {
   onCreateNew(): void;
   onOpenDoc(id: string): void;
-  onImportJson(doc: PlannerDocument): void;
+  /** Stores and opens a plan; false if that failed (the user has been told). */
+  onImportJson(doc: PlannerDocument): Promise<boolean>;
   onStartDemo(): void;
   onStartTour(): void;
   onEnterEditor(): void;
@@ -57,7 +58,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
   const [confirmDeleteLocalId, setConfirmDeleteLocalId] = useState<string | null>(null);
   const icsInputRef = useRef<HTMLInputElement>(null);
   const [icsReport, setIcsReport] = useState<IcsReport | null>(null);
-  const { pickFile: pickJson, importUi } = useJsonImport(onImportJson);
+  const { pickFile: pickJson, importUi } = useJsonImport((doc) => void onImportJson(doc));
 
   const authed = useAuthStore((s) => s.status === 'authenticated');
   const claims = useAuthStore((s) => s.claims);
@@ -72,13 +73,25 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
   );
 
   const handleLogin = () => {
-    if (!config.enabled) setConfig({ ...config, enabled: true });
-    if (config.baseUrl) void startIservLogin(config.baseUrl);
+    // Fresh: the address may have been committed by leaving the field for this very click.
+    const now = useWpSyncStore.getState().config;
+    if (!now.enabled) setConfig({ ...now, enabled: true });
+    if (now.baseUrl) void startIservLogin(now.baseUrl);
   };
   const handleLogout = () => {
     const t = token;
     logout();
     if (config.baseUrl && t) void iservLogout(config.baseUrl, t);
+  };
+
+  const importIcs = async ({ events }: IcsReport) => {
+    const doc = buildDocFromIcs(events);
+    if (!(await onImportJson(doc))) return;
+    const count = doc.events.length;
+    const skipped = events.length - count;
+    toast.success(
+      `Neuer Plan mit ${count} ${count === 1 ? 'Termin' : 'Terminen'} angelegt.${skipped > 0 ? ` ${skipped} ungültige übersprungen.` : ''}`,
+    );
   };
 
   const handleIcs = async (file: File) => {
@@ -102,7 +115,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
             userName={claims?.name ?? null}
             groups={claims?.groups ?? []}
             baseUrl={config.baseUrl}
-            onBaseUrlChange={(url) => setConfig({ ...config, baseUrl: url })}
+            onBaseUrlChange={(url) => setConfig({ ...useWpSyncStore.getState().config, baseUrl: url })}
             onLogin={handleLogin}
             onLogout={handleLogout}
           />
@@ -268,7 +281,7 @@ export function Welcome({ onCreateNew, onOpenDoc, onImportJson, onStartDemo, onS
         categories={defaultCategories}
         targetSchoolyear={null}
         onCancel={() => setIcsReport(null)}
-        onConfirm={() => { if (icsReport) onImportJson(buildDocFromIcs(icsReport.events)); setIcsReport(null); }}
+        onConfirm={() => { if (icsReport) void importIcs(icsReport); setIcsReport(null); }}
       />
     </div>
   );

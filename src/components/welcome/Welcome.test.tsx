@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import { Welcome } from './Welcome';
 
 vi.mock('@/lib/storage', () => ({
@@ -27,7 +28,10 @@ vi.mock('@/stores/wpSync', () => ({
 
 vi.mock('@/stores/planner', () => ({
   usePlannerStore: vi.fn((selector) => selector({ setDoc: vi.fn() })),
-  createEmptyDoc: vi.fn(() => ({ categories: [{ id: 'c1', slug: 'sondertag', name: 'Sondertag', color: '#000', isDefault: false }] })),
+  createEmptyDoc: vi.fn(() => ({
+    schoolyear: {}, events: [], availableGroups: [],
+    categories: [{ id: 'c1', slug: 'sondertag', label: 'Sondertag', color: '#000', keywords: [] }],
+  })),
 }));
 
 vi.mock('@/lib/wp-sync', () => ({
@@ -42,7 +46,7 @@ vi.mock('@/lib/wp-auth-actions', () => ({
 const noop = () => {};
 function renderWelcome(over: Record<string, unknown> = {}) {
   return render(
-    <Welcome onCreateNew={noop} onOpenDoc={noop} onImportJson={noop} onStartDemo={noop} onStartTour={noop} onEnterEditor={noop} {...over} />,
+    <Welcome onCreateNew={noop} onOpenDoc={noop} onImportJson={async () => true} onStartDemo={noop} onStartTour={noop} onEnterEditor={noop} {...over} />,
   );
 }
 
@@ -79,5 +83,22 @@ describe('Welcome', () => {
     renderWelcome();
     fireEvent.click(screen.getByRole('button', { name: /WordPress/i }));
     expect(screen.getByText(/anmelden/i)).toBeInTheDocument();
+  });
+
+  it.each([[true, 1], [false, 0]])('ICS import: success message only if the plan was stored (%s)', async (stored, times) => {
+    const success = vi.spyOn(toast, 'success');
+    const onImportJson = vi.fn().mockResolvedValue(stored);
+    const { container } = renderWelcome({ onImportJson });
+    fireEvent.click(screen.getByRole('button', { name: /^Neu$/i }));
+    const text = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:1\r\nSUMMARY:Fest\r\nDTSTART;VALUE=DATE:20260907\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+    const file = new File([text], 'a.ics');
+    file.text = async () => text;
+    fireEvent.change(container.querySelector('input[accept=".ics"]')!, { target: { files: [file] } });
+    fireEvent.click(await screen.findByRole('button', { name: '1 Termin übernehmen' }));
+    await waitFor(() => expect(onImportJson).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(success).toHaveBeenCalledTimes(times);
+    if (stored) expect(success).toHaveBeenCalledWith('Neuer Plan mit 1 Termin angelegt.');
+    success.mockRestore();
   });
 });

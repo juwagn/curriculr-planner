@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import type { DocSummary } from '@/lib/storage';
 import { useLocalPlans } from '@/hooks/useLocalPlans';
@@ -58,7 +58,10 @@ function PlanSwitcher({ onClose, onCreateNew, onOpenDoc, onImportJson }: Omit<Pr
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogTitle>Pläne verwalten</DialogTitle>
+        <DialogHeader>
+          <DialogTitle>Pläne verwalten</DialogTitle>
+          <DialogDescription className="text-[13px]">Plan öffnen, laden, anlegen oder löschen.</DialogDescription>
+        </DialogHeader>
 
         <div className="space-y-2 mt-2">
           {docs.length === 0 && unreadable.length === 0 && (

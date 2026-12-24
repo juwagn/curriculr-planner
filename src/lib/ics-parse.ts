@@ -1,6 +1,7 @@
 import { addDays, format, parseISO } from 'date-fns';
 import { addMinutes, minutesBetween, parseDuration, parseMoment, resolveZone, toPlanTime, type Moment, type ZonedMoment } from './ics-datetime';
-import { expandRule, MAX_DATE, MAX_OCCURRENCES, MIN_DATE, parseRule } from './ics-recurrence';
+import { expandRule, MAX_DATE, MIN_DATE, parseRule, type Budget, type DateWindow } from './ics-recurrence';
+import { mainSchoolyear, schoolyearOf } from './schoolyear-of';
 
 export interface ParsedEvent {
   uid: string;
@@ -22,6 +23,12 @@ export interface IcsReport {
 }
 
 const MAX_DAYS = 400;
+// Limits against files that are prepared to block the browser; real school calendars stay far below.
+const MAX_EVENTS = 5000;
+const MAX_FILE_LENGTH = 5_000_000;
+const MAX_LIST_DATES = 20_000;
+const MAX_RULE_STEPS = 500_000;
+const MAX_NOTICES = 100;
 
 interface Property {
   name: string;
@@ -97,22 +104,62 @@ const shiftDate = (iso: string, days: number) => format(addDays(parseISO(iso), d
 /** Identifies one appointment of a series in German local time. */
 const keyOf = (m: Moment) => (m.time ? `${m.date}T${m.time}` : m.date);
 
-export function parseIcsWithReport(text: string): IcsReport {
+const shorten = (s: string, length: number) => (s.length > length ? `${s.slice(0, length)}…` : s);
+
+/**
+ * Period for endless series: last school year up to two years ahead. It is
+ * extended to the school year of the other events, so that an older calendar
+ * keeps its series next to them when the import is shifted to another year.
+ */
+function defaultWindow(components: Property[][]): DateWindow {
+  const current = schoolyearOf(format(new Date(), 'yyyy-MM-dd'));
+  const single = components
+    .filter((props) => !props.some((p) => p.name === 'RRULE'))
+    .map((props) => parseMoment(props.find((p) => p.name === 'DTSTART')?.value ?? '')?.date)
+    .filter((date) => date !== undefined && date >= MIN_DATE && date <= MAX_DATE);
+  const main = mainSchoolyear(single as string[], current) ?? current;
+  return { from: `${Math.min(current - 1, main)}-08-01`, to: `${Math.max(current + 2, main) + 1}-07-31` };
+}
+
+/**
+ * Reads an ICS file. `window` limits endless series only; everything with an
+ * end is taken completely. Do not pass the target school year if the user can
+ * still shift the events to another year.
+ */
+export function parseIcsWithReport(text: string, window?: DateWindow): IcsReport {
+  if (text.length > MAX_FILE_LENGTH) {
+    return { events: [], notices: ['Die Datei ist zu groß (mehr als 5 Millionen Zeichen) und wurde nicht eingelesen.'] };
+  }
   const events: ParsedEvent[] = [];
   const notices = new Set<string>();
   const { components, incomplete } = readEvents(text);
   if (incomplete) notices.add('Die Datei ist unvollständig. Der letzte Eintrag wurde ausgelassen.');
 
+  const period = window ?? defaultWindow(components);
+  const budget: Budget = { steps: MAX_RULE_STEPS };
+  let listDates = 0;
+
   const read = (p: Property): ZonedMoment | null => {
     const tzid = p.params.get('TZID');
     const zone = tzid ? resolveZone(tzid) : undefined;
-    if (zone === null && !/z\s*$/i.test(p.value)) notices.add(`Zeitzone „${tzid}“ ist unbekannt. Die Uhrzeiten wurden unverändert übernommen.`);
+    if (zone === null && !/z\s*$/i.test(p.value)) notices.add(`Zeitzone „${shorten(tzid ?? '', 40)}“ ist unbekannt. Die Uhrzeiten wurden unverändert übernommen.`);
     return parseMoment(p.value, zone ?? undefined);
   };
-  const readList = (props: Property[], name: string): ZonedMoment[] =>
-    props.filter((p) => p.name === name)
-      .flatMap((p) => p.value.split(',').map((v) => read({ ...p, value: v.split('/')[0] ?? '' })))
-      .filter((m) => m !== null);
+  const readList = (props: Property[], name: string): ZonedMoment[] => {
+    const list: ZonedMoment[] = [];
+    for (const p of props) {
+      if (p.name !== name) continue;
+      for (const value of p.value.split(',')) {
+        if (++listDates > MAX_LIST_DATES) {
+          notices.add('Die Datei enthält zu viele Einzeldaten in Serien. Ein Teil davon wurde ausgelassen, bitte prüfen.');
+          return list;
+        }
+        const m = read({ ...p, value: value.split('/')[0] ?? '' });
+        if (m) list.push(m);
+      }
+    }
+    return list;
+  };
 
   /** Appointments that are replaced (or cancelled) by a separate entry with RECURRENCE-ID. */
   const replaced = new Set<string>();
@@ -121,11 +168,11 @@ export function parseIcsWithReport(text: string): IcsReport {
     for (const m of readList(props, 'RECURRENCE-ID')) replaced.add(`${uid}|${keyOf(toPlanTime(m))}`);
   }
 
-  for (const props of components) {
+  read: for (const props of components) {
     const get = (name: string) => props.find((p) => p.name === name);
     const textOf = (name: string) => { const p = get(name); return p && unescapeText(p.value); };
     const summary = textOf('SUMMARY') ?? '(ohne Titel)';
-    const label = `„${summary.trim() || '(ohne Titel)'}“`;
+    const label = `„${shorten(summary.trim(), 80) || '(ohne Titel)'}“`;
 
     const startProp = get('DTSTART');
     const first = startProp ? read(startProp) : null;
@@ -178,21 +225,32 @@ export function parseIcsWithReport(text: string): IcsReport {
       if (!rule || (rule.until !== undefined && !until)) {
         notices.add(`${at}: Die Wiederholungsregel wird nicht unterstützt. Nur der erste Termin wurde übernommen.`);
       } else {
-        const limit = until && toPlanTime(until);
+        // "Until 23:59 UTC" on an all-day series means the written day; 22:00 and 23:00 UTC are German midnight.
+        const limit = until && (allDay && until.time === '23:59' ? { date: until.date } : toPlanTime(until));
         const isWithinUntil = (date: string) => {
           if (!limit) return true;
           const occurrence = toPlanTime({ ...first, date });
           return limit.time === undefined || allDay ? occurrence.date <= limit.date : keyOf(occurrence) <= keyOf(limit);
         };
         // Repeat in the time zone of the series, then convert each appointment.
-        const { dates, truncated } = expandRule(rule, first.date, isWithinUntil);
+        const { dates, limited } = expandRule(rule, first.date, { window: period, isWithinUntil, budget });
         starts = dates.map((date) => toPlanTime({ ...first, date }));
-        const lastDate = dates.at(-1);
-        if (!lastDate) notices.add(`${at}: Alle Termine der Serie liegen vor dem Jahr 2000, nicht übernommen.`);
-        if (lastDate && truncated) notices.add(`${at}: Die Serie hat mehr als ${MAX_OCCURRENCES} Termine. Übernommen bis ${dateDe(lastDate)}.`);
+        const [firstTaken, lastTaken] = [starts[0], starts.at(-1)];
+        if (budget.steps < 0) {
+          notices.add('Die Serien der Datei sind zu umfangreich. Einige wurden nur teilweise übernommen, bitte prüfen.');
+        } else if (limited) {
+          const reason = rule.count === undefined && rule.until === undefined ? 'Die Serie hat kein Ende' : 'Die Serie ist sehr lang';
+          notices.add(firstTaken && lastTaken
+            ? `${at}: ${reason}. Übernommen wurden die Termine vom ${dateDe(firstTaken.date)} bis ${dateDe(lastTaken.date)}.`
+            : `${at}: ${reason}, kein Termin zwischen ${dateDe(period.from)} und ${dateDe(period.to)}, nicht übernommen.`);
+        } else if (!firstTaken) {
+          notices.add(`${at}: Alle Termine der Serie liegen vor dem Jahr 2000, nicht übernommen.`);
+        }
       }
     }
-    starts.push(...readList(props, 'RDATE').map(toPlanTime).map((m) => (allDay ? { date: m.date } : { date: m.date, time: m.time ?? start.time })));
+    for (const m of readList(props, 'RDATE').map(toPlanTime)) {
+      starts.push(allDay ? { date: m.date } : { date: m.date, time: m.time ?? start.time });
+    }
 
     const exceptions = new Set(readList(props, 'EXDATE').map(toPlanTime).map((m) => (allDay ? m.date : keyOf(m))));
     const uid = get('UID')?.value;
@@ -207,6 +265,10 @@ export function parseIcsWithReport(text: string): IcsReport {
       if (!isReplacement && (replaced.has(`${uid}|${key}`) || replaced.has(`${uid}|${m.date}`))) continue;
       if (m.date < MIN_DATE || m.date > MAX_DATE) continue;
       seen.add(key);
+      if (events.length >= MAX_EVENTS) {
+        notices.add(`Die Datei enthält mehr als ${MAX_EVENTS} Termine. Übernommen wurden die ersten ${MAX_EVENTS}.`);
+        break read;
+      }
 
       let end = addMinutes(m, minutes);
       // Midnight at the end belongs to the day before; so does an exclusive all-day end.
@@ -225,7 +287,9 @@ export function parseIcsWithReport(text: string): IcsReport {
       });
     }
   }
-  return { events, notices: [...notices] };
+  const shown = [...notices].slice(0, MAX_NOTICES);
+  if (notices.size > MAX_NOTICES) shown.push(`… und ${notices.size - MAX_NOTICES} weitere Hinweise.`);
+  return { events, notices: shown };
 }
 
 export function parseIcs(text: string): ParsedEvent[] {

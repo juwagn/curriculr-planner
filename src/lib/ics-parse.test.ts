@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { mapToEvents, parseIcs, parseIcsWithReport } from './ics-import';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { mapToEvents, parseIcs, parseIcsWithReport, shiftToSchoolyear } from './ics-import';
 import { buildIcs } from './ics-export';
 import { createDemoDoc } from './demo';
 
@@ -136,12 +136,6 @@ describe('parseIcs: series', () => {
     expect(notices).toHaveLength(1);
   });
 
-  it('stops an endless series at the limit and says so', () => {
-    const { events, notices } = parseIcsWithReport(cal(...event('DTSTART;VALUE=DATE:20260901', 'RRULE:FREQ=DAILY')));
-    expect(events).toHaveLength(400);
-    expect(notices[0]).toContain('mehr als 400 Termine. Übernommen bis 05.10.2027');
-  });
-
   it('takes only the first appointment of an unsupported rule and says so', () => {
     const { events, notices } = parseIcsWithReport(cal(...event('DTSTART;VALUE=DATE:20260901', 'RRULE:FREQ=YEARLY;BYWEEKNO=36')));
     expect(events.map((e) => e.start)).toEqual(['2026-09-01']);
@@ -156,5 +150,113 @@ describe('re-import of the own export', () => {
     const strip = (list: typeof doc.events) => list.map((e) => ({ ...e, id: '' }));
     expect(notices).toEqual([]);
     expect(strip(mapToEvents(events, doc.categories, 'x'))).toEqual(strip(doc.events));
+  });
+});
+
+describe('parseIcs: endless and long series', () => {
+  beforeEach(() => { vi.useFakeTimers({ now: new Date(2026, 11, 24) }); });
+  afterEach(() => { vi.useRealTimers(); });
+  const report = (window: { from: string; to: string } | undefined, ...lines: string[]) => parseIcsWithReport(cal(...event(...lines)), window);
+  const range = (list: { start: string }[]) => [list[0]?.start, list.at(-1)?.start];
+
+  it('takes an old endless series from last school year on, up to two years ahead', () => {
+    const { events, notices } = report(undefined, 'DTSTART;VALUE=DATE:20180903', 'RRULE:FREQ=WEEKLY');
+    expect(range(events)).toEqual(['2025-08-04', '2029-07-30']);
+    expect(notices).toEqual(['„Konferenz“ (03.09.2018): Die Serie hat kein Ende. Übernommen wurden die Termine vom 04.08.2025 bis 30.07.2029.']);
+  });
+
+  it('takes every day of the default window', () => {
+    expect(range(report(undefined, 'DTSTART;VALUE=DATE:20180903', 'RRULE:FREQ=DAILY').events)).toEqual(['2025-08-01', '2029-07-31']);
+  });
+
+  it('uses the given window', () => {
+    const { events } = report({ from: '2026-08-01', to: '2027-07-31' }, 'DTSTART;VALUE=DATE:20180903', 'RRULE:FREQ=MONTHLY');
+    expect(range(events)).toEqual(['2026-08-03', '2027-07-03']);
+    expect(report({ from: '2026-08-01', to: '2027-07-31' }, 'DTSTART;VALUE=DATE:20300903', 'RRULE:FREQ=MONTHLY').notices[0]).toContain('kein Termin zwischen 01.08.2026 und 31.07.2027');
+  });
+
+  it('keeps series with an end completely, even outside the window', () => {
+    expect(range(report(undefined, 'DTSTART;VALUE=DATE:20180903', 'RRULE:FREQ=WEEKLY;COUNT=500').events)).toEqual(['2018-09-03', '2028-03-27']);
+    expect(range(report(undefined, 'DTSTART;VALUE=DATE:20180903', 'RRULE:FREQ=WEEKLY;UNTIL=20190101').events)).toEqual(['2018-09-03', '2018-12-31']);
+  });
+
+  it('also covers the school year of an older calendar, so that it can be shifted', () => {
+    const { events } = parseIcsWithReport(cal(
+      ...event('DTSTART;VALUE=DATE:20220905'), ...event('DTSTART;VALUE=DATE:20220906', 'RRULE:FREQ=WEEKLY')));
+    expect(events.map((e) => e.start)).toEqual(expect.arrayContaining(['2022-09-05', '2022-09-06', '2026-09-08']));
+    const { schoolyear } = createDemoDoc();
+    const shifted = shiftToSchoolyear(mapToEvents(events, [], 'x'), schoolyear).map((e) => e.start);
+    // Monday event and Tuesday series stay next to each other in the target year.
+    expect(shifted.slice(0, 3)).toEqual(['2026-08-17', '2026-08-18', '2026-08-25']);
+  });
+});
+
+describe('parseIcs: UNTIL of all-day series', () => {
+  it.each([
+    ['20260903T235959Z', '2026-09-03'],
+    ['20260902T220000Z', '2026-09-03'],
+    ['20260903T000000Z', '2026-09-03']
+  ])('%s ends on %s', (until, last) => {
+    expect(starts('DTSTART;VALUE=DATE:20260901', `RRULE:FREQ=DAILY;UNTIL=${until}`).at(-1)).toBe(last);
+  });
+
+  it('converts 23:00Z in winter', () => {
+    expect(starts('DTSTART;VALUE=DATE:20261201', 'RRULE:FREQ=DAILY;UNTIL=20261202T230000Z').at(-1)).toBe('2026-12-03');
+  });
+});
+
+describe('parseIcs: protection against prepared files', () => {
+  const quick = <T,>(run: () => T): T => {
+    const began = performance.now();
+    const result = run();
+    expect(performance.now() - began).toBeLessThan(5000);
+    return result;
+  };
+  const many = (count: number, ...lines: string[]) => cal(...Array.from({ length: count }, () => event(...lines)).flat());
+
+  it('takes at most 5000 events', () => {
+    const { events, notices } = quick(() => parseIcsWithReport(many(6000, 'DTSTART;VALUE=DATE:20260901')));
+    expect(events).toHaveLength(5000);
+    expect(notices).toEqual(['Die Datei enthält mehr als 5000 Termine. Übernommen wurden die ersten 5000.']);
+  });
+
+  it('refuses very large files', () => {
+    const { events, notices } = quick(() => parseIcsWithReport(cal(...event('DTSTART;VALUE=DATE:20260901', `DESCRIPTION:${'x'.repeat(5_000_000)}`))));
+    expect(events).toEqual([]);
+    expect(notices).toEqual(['Die Datei ist zu groß (mehr als 5 Millionen Zeichen) und wurde nicht eingelesen.']);
+  });
+
+  it('treats an overlong time zone as unknown', () => {
+    const { notices } = quick(() => parseIcsWithReport(cal(...event(`DTSTART;TZID=${'a'.repeat(200_000)}:20260901T080000`, 'DURATION:PT1H'))));
+    expect(notices[0]).toMatch(/^Zeitzone „a{40}…“ ist unbekannt/);
+  });
+
+  it('survives very long date lists', () => {
+    const list = Array.from({ length: 200_000 }, () => '20260901T080000Z').join(',');
+    const { events, notices } = quick(() => parseIcsWithReport(cal(...event('DTSTART:20260901T080000Z', 'DURATION:PT1H', `RDATE:${list}`))));
+    expect(events).toHaveLength(1);
+    expect(notices.join()).toContain('zu viele Einzeldaten');
+  });
+
+  it('limits the effort for old and unsatisfiable rules', () => {
+    for (const rule of ['FREQ=MONTHLY;BYDAY=5MO;BYSETPOS=5;COUNT=9', 'FREQ=DAILY;COUNT=99999']) {
+      const { notices } = quick(() => parseIcsWithReport(many(3000, 'DTSTART;VALUE=DATE:19000101', `RRULE:${rule}`)));
+      expect(notices.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('shows at most 100 notices', () => {
+    const text = cal(...Array.from({ length: 300 }, (_, i) => event(`DTSTART;VALUE=DATE:1950${String(1 + (i % 12)).padStart(2, '0')}${String(1 + (i % 25)).padStart(2, '0')}`)).flat());
+    const { notices } = parseIcsWithReport(text);
+    expect(notices).toHaveLength(101);
+    expect(notices.at(-1)).toBe('… und 200 weitere Hinweise.');
+  });
+});
+
+describe('groups in the description', () => {
+  const map = (description: string) => mapToEvents([one('DTSTART;VALUE=DATE:20260915', `DESCRIPTION:${description}`)], [], 'x')[0]!;
+  it('reads them only from the last line, where the own export writes them', () => {
+    expect(map('Info\\nGruppen: Eltern\\, Sek I')).toMatchObject({ groups: ['Eltern', 'Sek I'], notes: 'Info' });
+    expect(map('Gruppen: drei Teams\\nTreffpunkt Aula')).toMatchObject({ groups: [], notes: 'Gruppen: drei Teams\nTreffpunkt Aula' });
   });
 });

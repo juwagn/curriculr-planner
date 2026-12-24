@@ -5,19 +5,22 @@ import type { ParsedEvent } from './ics-parse';
 
 export { parseIcs, parseIcsWithReport } from './ics-parse';
 export type { IcsReport, ParsedEvent } from './ics-parse';
+export type { DateWindow } from './ics-recurrence';
 
 // ─── mapToEvents + shiftToSchoolyear ──────────────────────────────────────────
 
 /**
  * The ICS export appends "Gruppen: …" as the last line of the description. Take
- * it apart again, so that a re-import does not repeat the groups in the notes.
+ * only that line apart again, so that a re-import does not repeat the groups in the notes.
  */
 function splitDescription(desc?: string): { groups: string[]; notes?: string } {
-  const lines = desc?.split('\n') ?? [];
-  const index = lines.map((l) => l.toLowerCase().startsWith('gruppen:')).lastIndexOf(true);
-  const groups = (lines[index]?.slice('gruppen:'.length) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const lines = desc?.trimEnd().split('\n') ?? [];
+  const last = lines.at(-1) ?? '';
+  const groups = last.toLowerCase().startsWith('gruppen:')
+    ? last.slice('gruppen:'.length).split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
   if (groups.length === 0) return { groups, notes: desc };
-  return { groups, notes: lines.filter((_, i) => i !== index).join('\n').trim() || undefined };
+  return { groups, notes: lines.slice(0, -1).join('\n').trim() || undefined };
 }
 
 function matchCategory(p: ParsedEvent, categories: Category[], fallbackId: UUID): UUID {

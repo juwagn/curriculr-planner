@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { expandRule, parseRule } from './ics-recurrence';
 
-const expand = (rule: string, start: string) => expandRule(parseRule(rule)!, start, () => true).dates;
+const expand = (rule: string, start: string) => expandRule(parseRule(rule)!, start, { window: { from: '2000-01-01', to: '2100-12-31' } }).dates;
 
 describe('expandRule', () => {
   it.each([
@@ -18,12 +18,32 @@ describe('expandRule', () => {
     expect(expand(rule, start)).toEqual(expected);
   });
 
-  it('drops dates before the year 2000 without using up the limit', () => {
-    expect(expand('FREQ=YEARLY;UNTIL=20020101', '1970-05-01')[0]).toBe('2000-05-01');
+  it('drops dates before the year 2000', () => {
+    expect(expand('FREQ=YEARLY;COUNT=33', '1970-05-01')).toEqual(['2000-05-01', '2001-05-01', '2002-05-01']);
   });
 
   it('ends when a rule never matches again', () => {
     expect(expand('FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30', '2026-02-10')).toEqual(['2026-02-10']);
+  });
+});
+
+describe('expandRule limits', () => {
+  const window = { from: '2026-08-01', to: '2027-07-31' };
+
+  it('counts COUNT from the start, not from the window', () => {
+    expect(expandRule(parseRule('FREQ=YEARLY;COUNT=9')!, '2018-09-03', { window })).toMatchObject({ limited: false, dates: expect.objectContaining({ length: 9 }) });
+  });
+
+  it('restricts very long series with an end to the window', () => {
+    const { dates, limited } = expandRule(parseRule('FREQ=DAILY;COUNT=5000')!, '2018-09-03', { window });
+    expect([limited, dates[0], dates.at(-1)]).toEqual([true, '2026-08-01', '2027-07-31']);
+  });
+
+  it('stops when the effort is used up', () => {
+    const budget = { steps: 10 };
+    expandRule(parseRule('FREQ=DAILY;COUNT=5000')!, '2018-09-03', { window, budget });
+    expect(budget.steps).toBeLessThanOrEqual(0);
+    expect(expandRule(parseRule('FREQ=DAILY;COUNT=5')!, '2018-09-03', { window, budget }).dates).toEqual(['2018-09-03']);
   });
 });
 

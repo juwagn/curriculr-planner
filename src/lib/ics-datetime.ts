@@ -13,6 +13,7 @@ export interface ZonedMoment extends Moment {
 
 const PLAN_ZONE = 'Europe/Berlin';
 const MINUTE = 60_000;
+const MAX_ZONE_LENGTH = 100;
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 function formatterFor(zone: string): Intl.DateTimeFormat | null {
@@ -33,6 +34,7 @@ function formatterFor(zone: string): Intl.DateTimeFormat | null {
 
 /** Maps a TZID to a zone Intl knows. Null: unknown, the time has to stay as written. */
 export function resolveZone(tzid: string): string | null {
+  if (tzid.length > MAX_ZONE_LENGTH) return null;
   if (formatterFor(tzid)) return tzid;
   // Some programs prefix the name: /example.org/20250101/Europe/Berlin
   const suffix = tzid.match(/[A-Za-z_]+\/[A-Za-z_]+$/)?.[0];

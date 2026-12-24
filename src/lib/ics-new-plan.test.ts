@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { buildDocFromIcs } from './ics-new-plan';
 import type { ParsedEvent } from './ics-import';
 import { PlannerDocumentSchema } from './schemas';
@@ -9,6 +9,7 @@ const day = (start: string, extra: Partial<ParsedEvent> = {}): ParsedEvent => ({
 
 describe('buildDocFromIcs', () => {
   beforeEach(() => localStorage.clear());
+  afterEach(() => { vi.useRealTimers(); });
 
   it.each([
     ['one event in autumn', [day('2026-09-15')], '2026/27', '2026-08-01', '2027-07-31'],
@@ -36,6 +37,14 @@ describe('buildDocFromIcs', () => {
       const range = getQuarterRange(q, schoolyear);
       expect(range.startDate < range.endDate).toBe(true);
     }
+  });
+
+  it('is not misled by an endless series that covers several years', () => {
+    vi.useFakeTimers({ now: new Date(2026, 11, 24) });
+    const series = (year: number) => Array.from({ length: 50 }, (_, i) => day(`${year}-09-01`, { uid: `s/${year}-09-01T${String(i).padStart(2, '0')}:00` }));
+    const parsed = [...series(2025), ...series(2026), ...series(2027)];
+    expect(buildDocFromIcs(parsed).schoolyear.label).toBe('2026/27');
+    expect(buildDocFromIcs([...parsed, day('2027-10-01')]).schoolyear.label).toBe('2027/28');
   });
 
   it('assigns categories and adds unknown groups to the selection', () => {

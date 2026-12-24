@@ -2,6 +2,9 @@ import { z } from 'zod';
 import { parseISO, startOfWeek, addDays, isWithinInterval, format } from 'date-fns';
 import { MAX_SCHOOLYEAR_WEEKS } from './plan-validation';
 
+// Zod would otherwise try to compile validators, which the Content Security Policy refuses and reports.
+z.config({ jitless: true });
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD required');
 const isoTime = z.string().regex(/^\d{2}:\d{2}$/, 'HH:mm required');
 

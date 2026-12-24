@@ -2,7 +2,9 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { Button } from './button';
+import { Toaster } from './sonner';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog';
 
 function Sample({ children }: { children?: React.ReactNode }) {
@@ -160,5 +162,27 @@ describe('Button inside dialogs', () => {
       </Dialog>
     );
     expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+  });
+});
+
+// Missing in jsdom; the toast calls it on pointerdown.
+HTMLElement.prototype.setPointerCapture ??= () => {};
+
+describe('Dialog and toasts', () => {
+  it('lets a toast action be clicked without closing the dialog', async () => {
+    const onOpenChange = vi.fn();
+    const undo = vi.fn();
+    render(
+      <>
+        <Toaster />
+        <Dialog open onOpenChange={onOpenChange}>
+          <DialogContent aria-describedby={undefined}><DialogTitle>Titel</DialogTitle></DialogContent>
+        </Dialog>
+      </>
+    );
+    act(() => { toast('Termin gelöscht.', { action: { label: 'Rückgängig', onClick: undo } }); });
+    await userEvent.click(await screen.findByText('Rückgängig'));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

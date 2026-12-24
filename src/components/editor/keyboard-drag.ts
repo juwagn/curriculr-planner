@@ -31,6 +31,17 @@ export function acceptsDrop(activeType: unknown, container: DroppableContainer):
   return activeType === 'annotation' ? type === 'annotation-cell' : type === 'cell';
 }
 
+const contains = (r: Rect, x: number, y: number) =>
+  x >= r.left && x <= r.left + r.width && y >= r.top && y <= r.top + r.height;
+
+/**
+ * The rect under the center of `moving`. Centers alone would mislead: in a tall cell the lowest
+ * event is closer to the center of the row below.
+ */
+export function rectUnder<T extends Rect>(moving: Rect, rects: T[]): T | undefined {
+  return rects.find((r) => contains(r, centerX(moving), centerY(moving)));
+}
+
 /** Next rect in the arrow direction; rects in the same row or column win. */
 export function nextRect<T extends Rect>(from: Rect, rects: T[], code: string): T | undefined {
   const horizontal = code === KeyboardCode.Left || code === KeyboardCode.Right;
@@ -62,18 +73,13 @@ export const cellCoordinateGetter: KeyboardCoordinateGetter = (event, { context 
     .getEnabled()
     .filter((c) => acceptsDrop(active.data.current?.type, c))
     .flatMap((c) => droppableRects.get(c.id) ?? []);
-  const nearest = [...rects].sort(
-    (a, b) =>
-      Math.hypot(centerX(a) - centerX(collisionRect), centerY(a) - centerY(collisionRect)) -
-      Math.hypot(centerX(b) - centerX(collisionRect), centerY(b) - centerY(collisionRect))
-  )[0];
-  if (!nearest) return undefined;
-
-  // Coming from outside the grid (template list), the first press enters it.
-  const inside =
-    Math.abs(centerX(nearest) - centerX(collisionRect)) <= nearest.width / 2 &&
-    Math.abs(centerY(nearest) - centerY(collisionRect)) <= nearest.height / 2;
-  const target = inside ? nextRect(nearest, rects, event.code) : nearest;
+  // Coming from outside the grid (template list), the first press enters it at the nearest cell.
+  const current = rectUnder(collisionRect, rects);
+  const distance = (r: Rect) =>
+    Math.hypot(centerX(r) - centerX(collisionRect), centerY(r) - centerY(collisionRect));
+  const target = current
+    ? nextRect(current, rects, event.code)
+    : [...rects].sort((a, b) => distance(a) - distance(b))[0];
   if (!target) return undefined;
   return {
     x: centerX(target) - collisionRect.width / 2,
@@ -82,10 +88,12 @@ export const cellCoordinateGetter: KeyboardCoordinateGetter = (event, { context 
 };
 
 /** Pointer drags keep dnd-kit's default; keyboard drags take the cell under the center. */
-export const editorCollisionDetection: CollisionDetection = (args) =>
-  args.pointerCoordinates
-    ? rectIntersection(args)
-    : closestCenter({
-        ...args,
-        droppableContainers: args.droppableContainers.filter((c) => acceptsDrop(args.active.data.current?.type, c))
-      });
+export const editorCollisionDetection: CollisionDetection = (args) => {
+  if (args.pointerCoordinates) return rectIntersection(args);
+  const droppableContainers = args.droppableContainers.filter((c) => acceptsDrop(args.active.data.current?.type, c));
+  const under = droppableContainers.find((c) => {
+    const rect = args.droppableRects.get(c.id);
+    return rect && rectUnder(args.collisionRect, [rect]);
+  });
+  return closestCenter({ ...args, droppableContainers: under ? [under] : droppableContainers });
+};

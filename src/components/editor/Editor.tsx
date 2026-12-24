@@ -12,6 +12,7 @@ import { EventModal } from '@/components/event-modal/EventModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { NotesSidebar } from './NotesSidebar';
 import { useUiStore } from '@/stores/ui';
+import { focusEventIfLost } from './plan-toasts';
 import { handleEditorDragEnd } from './useEditorDragEnd';
 import { cellCoordinateGetter, editorCollisionDetection, KEYBOARD_DRAG_CODES } from './keyboard-drag';
 import { getQuarterForDate, isWithinSchoolyear } from '@/lib/schoolweeks';
@@ -109,7 +110,8 @@ export function Editor({ onSwitchPlan }: Props) {
     const id = String(e.active.id);
     setDraggedTemplateId(id.startsWith('template:') ? id.slice('template:'.length) : null);
     // Only event-move drags get a follow-cursor preview; resize handles do not.
-    setDraggedEventId(id.startsWith('event:') ? id.slice('event:'.length) : null);
+    const data = e.active.data.current as { type?: string; eventId?: string } | undefined;
+    setDraggedEventId(data?.type === 'event' ? data.eventId ?? null : null);
   };
 
   return (
@@ -126,6 +128,8 @@ export function Editor({ onSwitchPlan }: Props) {
         onDragStart={onDragStart}
         onDragEnd={(e) => {
           handleEditorDragEnd(e);
+          // The moved block is a new element; keyboard users continue on it.
+          if (e.activatorEvent instanceof KeyboardEvent && draggedEventId) focusEventIfLost(draggedEventId);
           resetDrag();
         }}
         onDragCancel={resetDrag}

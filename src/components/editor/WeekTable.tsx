@@ -97,6 +97,8 @@ function DropCell({ from, to, groups, placeholder, label, activeId, restClass, t
                   key={ev.id}
                   event={ev}
                   category={cat}
+                  segmentDate={iso}
+                  cellDate={from}
                   onClick={() => openEdit(ev.id)}
                   conflictSeverity={severity}
                   segmentPosition={pos}

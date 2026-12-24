@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DndContext } from '@dnd-kit/core';
+import { DndContext, KeyboardSensor, useSensor, useSensors, type DragStartEvent } from '@dnd-kit/core';
 import { WeekTable } from './WeekTable';
 import { usePlannerStore, createEmptyDoc } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
@@ -152,5 +152,25 @@ describe('WeekTable note dialog across the 1024 px breakpoint', () => {
     act(() => listeners.forEach((fn) => fn()));
     expect(screen.queryByRole('table', { hidden: true })).toBeNull();
     expect(screen.getByRole('textbox')).toHaveValue('Raumplan');
+  });
+});
+
+describe('WeekTable multi-day events', () => {
+  function Table({ onDragStart }: { onDragStart(e: DragStartEvent): void }) {
+    return <DndContext sensors={useSensors(useSensor(KeyboardSensor))} onDragStart={onDragStart}><WeekTable /></DndContext>;
+  }
+
+  it('drags the segment that was picked up, and shows every segment in forced colors', async () => {
+    const doc = usePlannerStore.getState().doc!;
+    doc.events = [{ id: 'e1', title: 'Fahrt', start: '2026-08-25', end: '2026-08-27', allDay: true, categoryId: doc.categories[0].id, groups: [] }];
+    const onDragStart = vi.fn();
+    render(<Table onDragStart={onDragStart} />);
+    const segments = screen.getAllByTitle('Fahrt');
+    expect(segments).toHaveLength(3);
+    for (const el of segments) expect(el).toHaveClass('forced-colors:border-[CanvasText]');
+    segments[0].focus();
+    await userEvent.keyboard('[Space]');
+    expect(onDragStart.mock.calls[0][0].active.data.current).toMatchObject({ eventId: 'e1', segmentDate: '2026-08-25' });
+    await userEvent.keyboard('{Escape}');
   });
 });

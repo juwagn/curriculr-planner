@@ -18,7 +18,7 @@ export function handleEditorDragEnd(e: DragEndEvent): void {
   const { active, over } = e;
   if (!over) return;
   const overData = over.data.current as { type?: string; iso?: string; weekStart?: string; annotationId?: string } | undefined;
-  const activeData = active.data.current as { type?: string; eventId?: string; annotationId?: string } | undefined;
+  const activeData = active.data.current as { type?: string; eventId?: string; annotationId?: string; segmentDate?: string; cellDate?: string } | undefined;
 
   if (activeData?.type === 'annotation') {
     if (overData?.weekStart && activeData.annotationId) {
@@ -56,8 +56,10 @@ export function handleEditorDragEnd(e: DragEndEvent): void {
   const id = activeData.eventId;
   if (!id) return;
   const ev = doc.events.find((x) => x.id === id);
-  if (!ev || ev.start === dropIso) return;
-  const span = differenceInCalendarDays(parseISO(ev.end), parseISO(ev.start));
-  const newEnd = format(addDays(parseISO(dropIso), span), 'yyyy-MM-dd');
-  updateEvent(id, { start: dropIso, end: newEnd });
+  if (!ev || dropIso === activeData.cellDate) return;
+  // The grabbed day lands on the drop day; the rest of the event moves along.
+  const days = differenceInCalendarDays(parseISO(dropIso), parseISO(activeData.segmentDate ?? ev.start));
+  if (days === 0) return;
+  const shift = (iso: string) => format(addDays(parseISO(iso), days), 'yyyy-MM-dd');
+  updateEvent(id, { start: shift(ev.start), end: shift(ev.end) });
 }

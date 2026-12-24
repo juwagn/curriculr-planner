@@ -57,14 +57,17 @@ export function deleteNoteWithUndo(note: WeekAnnotation): void {
   );
 }
 
-/** Moves the focus to the event once the new view is drawn. */
-function focusEvent(id: string) {
+/** Moves the focus to the event once the changed view is drawn. */
+function focusEvent(id: string, onlyIfLost = false) {
   setTimeout(() => {
+    if (onlyIfLost && document.activeElement !== document.body) return;
     const el = document.querySelector<HTMLElement>(`[data-focus-key="event:${id}"]`);
-    el?.scrollIntoView?.({ block: 'center' });
+    el?.scrollIntoView?.({ block: onlyIfLost ? 'nearest' : 'center' });
     el?.focus({ preventScroll: true });
   }, 50);
 }
+
+export const focusEventIfLost = (id: string): void => focusEvent(id, true);
 
 /** After saving: tells where the event is if the current view does not show it. */
 export function announceIfHidden(event: PlanEvent): void {

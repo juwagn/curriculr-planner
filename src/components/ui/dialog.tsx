@@ -73,6 +73,7 @@ function FocusTargetsKeeper({
  * the body scrolls and `DialogFooter` sticks to its lower edge.
  * `scrollBody={false}` is for dialogs with their own scrolling panes; children
  * then lay themselves out in the flex column.
+ * Width: `max-w-sm` unless the dialog passes its own unprefixed `max-w-*`.
  */
 function DialogContent({
   className,
@@ -98,7 +99,7 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-popover text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-popover text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         onCloseAutoFocus={(event) => {

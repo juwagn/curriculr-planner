@@ -38,6 +38,17 @@ describe('DialogContent layout', () => {
     expect(screen.getByText('Speichern').parentElement).toHaveClass('sticky', 'bottom-0');
   });
 
+  it('lets a dialog choose its own width', () => {
+    render(
+      <Dialog open>
+        <DialogContent className="max-w-lg" aria-describedby={undefined}><DialogTitle>Breit</DialogTitle></DialogContent>
+      </Dialog>
+    );
+    const { className } = screen.getByRole('dialog');
+    expect(className).toContain('max-w-lg');
+    expect(className).not.toContain('max-w-sm');
+  });
+
   it('adds no second scroll container when the dialog scrolls its own panes', () => {
     render(
       <Dialog open>

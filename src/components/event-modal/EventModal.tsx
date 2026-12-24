@@ -56,6 +56,26 @@ function initialForm(doc: PlannerDocument, existing: PlanEvent | null, presetDat
   };
 }
 
+const TIME_KEYS = ['allDay', 'startTime', 'endTime'] as const;
+
+/**
+ * Only what the user changed since the dialog opened, so that changes from another tab
+ * survive. The time fields only make sense together and are taken over as a group.
+ */
+function changedFields(base: PlanEvent, form: PlanEvent): Partial<PlanEvent> {
+  const { allDay, startTime, endTime } = form;
+  return {
+    ...(form.title !== base.title && { title: form.title }),
+    ...(form.start !== base.start && { start: form.start }),
+    ...(form.end !== base.end && { end: form.end }),
+    ...(TIME_KEYS.some((k) => form[k] !== base[k]) && { allDay, startTime, endTime }),
+    ...(form.categoryId !== base.categoryId && { categoryId: form.categoryId }),
+    ...(form.location !== base.location && { location: form.location }),
+    ...(form.notes !== base.notes && { notes: form.notes }),
+    ...(form.groups.join('\n') !== base.groups.join('\n') && { groups: normalizeGroups(form.groups) })
+  };
+}
+
 export function EventModal() {
   const doc = usePlannerStore((s) => s.doc);
   const state = useUiStore((s) => s.eventModalState);
@@ -105,6 +125,9 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
   const existing = isEdit ? doc.events.find((e) => e.id === eventId) ?? null : null;
 
   const [form, setForm] = useState<PlanEvent>(() => initialForm(doc, existing, presetDate));
+  // The event as this dialog knows it; differences to `form` are the user's own changes.
+  const [base, setBase] = useState(form);
+  const gone = isEdit && !existing;
   const [errors, setErrors] = useState<EventErrors>({});
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   // An existing or hand-picked category is never replaced by a guess from the title.
@@ -152,17 +175,36 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
     change({ end });
   };
 
-  const handleSave = () => {
-    const found = validateEvent(form, doc.categories.map((c) => c.id));
+  const categoryIds = doc.categories.map((c) => c.id);
+
+  /** Shows the errors and moves the focus to the first one. True if there were none. */
+  const passes = (event: PlanEvent): boolean => {
+    const found = validateEvent(event, categoryIds);
     setErrors(found);
     const first = Object.keys(found)[0];
-    if (first) {
-      document.getElementById(fieldId(first))?.focus();
+    if (first) document.getElementById(fieldId(first))?.focus();
+    return !first;
+  };
+
+  const saveAsNew = () => {
+    if (!passes(form)) return;
+    const id = isEdit ? newUuid() : form.id;
+    if (addEvent({ ...form, id, groups: normalizeGroups(form.groups) })) close();
+  };
+
+  const handleSave = () => {
+    if (!isEdit) return saveAsNew();
+    if (!existing || !passes(form)) return;
+    const patch = changedFields(base, form);
+    const result = { ...existing, ...patch };
+    if (!passes(result)) {
+      // Valid on its own, but not together with a change from another tab: show the real values.
+      setForm(result);
+      setBase(existing);
+      lastRange.current = { start: existing.start, end: existing.end };
       return;
     }
-    const saved = { ...form, groups: normalizeGroups(form.groups) };
-    // Undone or removed in another tab while the dialog was open: keep the user's entry.
-    if (existing ? updateEvent(existing.id, saved) : addEvent(saved)) close();
+    if (Object.keys(patch).length === 0 || updateEvent(existing.id, patch)) close();
   };
 
   const confirmDelete = () => {
@@ -178,6 +220,12 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
       }}>
         <DialogTitle>{isEdit ? 'Termin bearbeiten' : 'Neuer Termin'}</DialogTitle>
         <div className="space-y-4">
+          {gone && (
+            <p role="alert" className="flex items-start gap-2 text-[13px] text-[var(--color-danger)]">
+              <CircleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+              Dieser Termin wurde inzwischen gelöscht. Sie können Ihre Eingaben als neuen Termin anlegen.
+            </p>
+          )}
           <Field
             id={fieldId('title')}
             label={<>Titel <span className="text-[var(--color-danger)]" aria-hidden="true">*</span></>}
@@ -325,7 +373,11 @@ function EventForm({ doc, eventId, presetDate }: FormProps) {
             </Button>
           )}
           <Button variant="ghost" onClick={close}>Abbrechen</Button>
-          <Button onClick={handleSave}>Speichern</Button>
+          {gone ? (
+            <Button onClick={saveAsNew}>Als neuen Termin anlegen</Button>
+          ) : (
+            <Button onClick={handleSave}>Speichern</Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

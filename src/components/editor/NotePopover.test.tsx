@@ -31,12 +31,22 @@ describe('NotePopover', () => {
     expect(text()).toHaveValue('');
   });
 
-  it('speichert den Text auch, wenn die Anmerkung inzwischen fehlt', async () => {
+  it('meldet eine inzwischen gelöschte Anmerkung und bleibt offen', async () => {
     const onClose = vi.fn();
     render(<NotePopover week={week()} annotationId="n1" onClose={onClose} />);
+    await userEvent.type(text(), ' und neu');
     act(() => store().deleteAnnotation('n1'));
-    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-    expect(store().doc!.annotations).toMatchObject([{ text: 'Alt' }]);
+    expect(screen.getByRole('alert')).toHaveTextContent('Diese Anmerkung wurde inzwischen gelöscht');
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Als neue Anmerkung anlegen' }));
+    expect(store().doc!.annotations).toMatchObject([{ text: 'Alt und neu' }]);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it('überschreibt ohne eigene Änderung nicht den Text aus dem anderen Tab', async () => {
+    render(<NotePopover week={week()} annotationId="n1" onClose={() => {}} />);
+    act(() => store().updateAnnotation('n1', { text: 'Aus Tab 2' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    expect(store().doc!.annotations[0].text).toBe('Aus Tab 2');
   });
 });

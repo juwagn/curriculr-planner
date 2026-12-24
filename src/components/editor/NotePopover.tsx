@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { CircleAlert } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
@@ -39,22 +40,27 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
   const initial = annotations.find((item) => item.id === annotationId) ?? annotations[0] ?? null;
   const [selectedId, setSelectedId] = useState<string | null>(initial?.id ?? null);
   const [text, setText] = useState(initial?.text ?? '');
+  // Text as it was when this note was opened: only the user's own change is written.
+  const [baseText, setBaseText] = useState(text);
   const [targetWeekStart, setTargetWeekStart] = useState(week.startDate);
   const selected = annotations.find((item) => item.id === selectedId) ?? null;
+  const gone = selectedId !== null && !selected;
   const allWeeks = useMemo(() => (doc ? computeSchoolweeks(doc.schoolyear) : []), [doc]);
 
   if (!doc) return null;
 
   const select = (id: string | null) => {
+    const next = annotations.find((item) => item.id === id)?.text ?? '';
     setSelectedId(id);
-    setText(annotations.find((item) => item.id === id)?.text ?? '');
+    setText(next);
+    setBaseText(next);
   };
 
   const save = () => {
     const trimmed = text.trim();
     if (selected && selectedId) {
-      if (trimmed) updateAnnotation(selectedId, { text });
-      else deleteAnnotation(selectedId);
+      if (trimmed && text !== baseText) updateAnnotation(selectedId, { text });
+      else if (!trimmed) deleteAnnotation(selectedId);
     } else if (trimmed) {
       addAnnotation(week.startDate, text);
     }
@@ -63,7 +69,7 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
 
   const move = () => {
     if (!selectedId || targetWeekStart === week.startDate) return;
-    if (text.trim()) updateAnnotation(selectedId, { text });
+    if (text.trim() && text !== baseText) updateAnnotation(selectedId, { text });
     moveAnnotation(selectedId, targetWeekStart);
     onClose();
   };
@@ -91,6 +97,12 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
         )}
         {annotations.length === 0 && <p className="text-[13px] text-[var(--color-ink-500)]">Neue Anmerkung für diese Schulwoche.</p>}
         <Textarea value={text} onChange={(event) => setText(event.target.value)} rows={4} maxLength={500} autoFocus aria-label="Text der Anmerkung" />
+        {gone && (
+          <p role="alert" className="flex items-start gap-2 text-[13px] text-[var(--color-danger)]">
+            <CircleAlert className="mt-px h-4 w-4 shrink-0" aria-hidden="true" />
+            Diese Anmerkung wurde inzwischen gelöscht. Sie können Ihren Text als neue Anmerkung anlegen.
+          </p>
+        )}
         {selected && (
           <div className="rounded-[var(--radius-default)] border border-[var(--color-ink-200)] bg-[var(--color-paper-bg)] p-3">
             <label className="block text-[12px] font-semibold text-[var(--color-ink-700)]" htmlFor="note-week-target">In Schulwoche verschieben …</label>
@@ -106,7 +118,7 @@ function NoteEditor({ week, annotationId, onClose }: EditorProps) {
         <DialogFooter>
           {selected && <Button variant="ghost" onClick={() => { deleteAnnotation(selected.id); onClose(); }}>Löschen</Button>}
           <Button variant="ghost" onClick={onClose}>Abbrechen</Button>
-          <Button onClick={save}>Speichern</Button>
+          <Button onClick={save}>{gone ? 'Als neue Anmerkung anlegen' : 'Speichern'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -131,11 +131,40 @@ describe('EventModal Formular', () => {
     expect(screen.getByLabelText(/Titel/)).toHaveValue('Projektwoche');
   });
 
-  it('legt den Termin wieder an, wenn er inzwischen gelöscht wurde', async () => {
+  const elsewhere = (patch: Partial<PlanEvent>) =>
+    act(() => usePlannerStore.setState({ doc: { ...doc(), events: doc().events.map((e) => ({ ...e, ...patch })) } }));
+
+  it('meldet einen inzwischen gelöschten Termin und bleibt offen', async () => {
     edit();
+    await userEvent.type(screen.getByLabelText(/Titel/), 'woche');
     act(() => usePlannerStore.setState({ doc: { ...doc(), events: [] } }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Dieser Termin wurde inzwischen gelöscht');
+    await userEvent.keyboard('{Control>}{Enter}{/Control}');
+    expect(doc().events).toEqual([]);
+    expect(useUiStore.getState().eventModalState.open).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Als neuen Termin anlegen' }));
+    expect(doc().events).toMatchObject([{ title: 'Projektwoche' }]);
+  });
+
+  it('schreibt nur geänderte Felder und behält Änderungen aus dem anderen Tab', async () => {
+    edit();
+    await userEvent.type(screen.getByLabelText(/Titel/), 'woche');
+    elsewhere({ location: 'Aula', start: '2026-10-05', end: '2026-10-09' });
     await save();
-    expect(doc().events).toMatchObject([{ id: 'e1', title: 'Projekt' }]);
+    expect(doc().events[0]).toMatchObject({ title: 'Projektwoche', location: 'Aula', start: '2026-10-05', end: '2026-10-09' });
+  });
+
+  it('prüft das Ergebnis gegen den aktuellen Termin und zeigt dessen Werte', async () => {
+    edit();
+    date('Endedatum', '2026-09-28');
+    elsewhere({ start: '2026-10-05', end: '2026-10-09' });
+    await save();
+    expect(doc().events[0]).toMatchObject({ start: '2026-10-05', end: '2026-10-09' });
+    expect(screen.getByLabelText('Startdatum')).toHaveValue('2026-10-05');
+    expect(screen.getByLabelText('Endedatum')).toHaveAccessibleDescription(/vor dem Startdatum/);
+    date('Endedatum', '2026-10-12');
+    await save();
+    expect(doc().events[0]).toMatchObject({ start: '2026-10-05', end: '2026-10-12' });
   });
 
   it('Ende folgt dem Startdatum, auch über Zwischenwerte beim Tippen', () => {

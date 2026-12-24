@@ -34,8 +34,8 @@ export interface StorageAdapter {
   listDocs(): Promise<DocSummary[]>;
   loadDoc(id: UUID): Promise<PlannerDocument>;
   saveDoc(doc: PlannerDocument): Promise<void>;
-  /** Same as saveDoc, but finished on return. Needed while the page is being closed. */
-  saveDocSync(doc: PlannerDocument): void;
+  /** Same as saveDoc, but finished on return (needed while the page closes). Returns the stored text. */
+  saveDocSync(doc: PlannerDocument): string;
   /** `meta.lastSaved` of the stored plan; null if there is none, '' if it is unreadable. */
   readLastSaved(id: UUID): string | null;
   /** The stored text exactly as it is, readable or not. */
@@ -124,13 +124,15 @@ export class LocalStorageAdapter implements StorageAdapter {
     this.saveDocSync(doc);
   }
 
-  saveDocSync(doc: PlannerDocument): void {
+  saveDocSync(doc: PlannerDocument): string {
     const result = PlannerDocumentSchema.safeParse(doc);
     if (!result.success) throw new InvalidDocError(result.error.issues[0].path);
     const id = doc.schoolyear.id;
-    localStorage.setItem(keyDoc(id), JSON.stringify(doc));
+    const text = JSON.stringify(doc);
+    localStorage.setItem(keyDoc(id), text);
     const ids = this.readIds();
     if (!ids.includes(id)) localStorage.setItem(KEY_DOCS, JSON.stringify([...ids, id]));
+    return text;
   }
 
   async deleteDoc(id: UUID): Promise<void> {

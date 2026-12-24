@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'sonner';
 import { storage } from '@/lib/storage';
 import type { PlanEvent, PlannerDocument } from '@/types';
-import { createEmptyDoc, flushPendingSave, hasUnsavedChanges, usePlannerStore } from './planner';
+import { createEmptyDoc, flushPendingSave, hasUnsafeLocalState, hasUnsavedChanges, usePlannerStore } from './planner';
 import { closeDeletedPlan, installPersistenceGuards, loadStoredState } from './planner-tabs';
 import { useHistoryStore } from './history';
 import { useUiStore } from './ui';
@@ -223,6 +223,42 @@ describe('two tabs', () => {
     store().addEvent(event(doc, 'e1'));
     expect(flushPendingSave()).toBe(true);
     expect(stored(doc).events).toHaveLength(1);
+  });
+
+  it('notices an imported backup that carries the same time stamp', () => {
+    const doc = open();
+    store().addEvent(event(doc, 'e1'));
+    otherTabWrites(doc, doc.meta.lastSaved, false);
+    vi.advanceTimersByTime(300);
+    expect(store().saveProblem).toEqual({ kind: 'changed-elsewhere' });
+    expect(stored(doc).meta.name).toBe('Anderer Tab');
+  });
+
+  it('treats a plan deleted elsewhere as unsaved', () => {
+    const doc = open();
+    otherTabDeletes(doc);
+    expect(hasUnsavedChanges()).toBe(true);
+    const leave = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leave);
+    expect(leave.defaultPrevented).toBe(true);
+    open(makeDoc('B'));
+    expect(vi.mocked(toast.error).mock.calls[0][0]).toMatch(/Änderungen am Plan „Plan“/);
+  });
+
+  it('hasUnsafeLocalState: only if replacing the open plan would lose something', () => {
+    const doc = open();
+    const id = doc.schoolyear.id;
+    expect(hasUnsafeLocalState(id)).toBe(false);
+    store().addEvent(event(doc, 'e1'));
+    expect(hasUnsafeLocalState(id)).toBe(false);
+    expect(stored(doc).events).toHaveLength(1);
+    otherTabWrites(doc, '2026-09-02T00:00:00.000Z', false);
+    expect(hasUnsafeLocalState(id)).toBe(true);
+    expect(hasUnsafeLocalState('anderer')).toBe(false);
+    store().overwriteStored();
+    expect(hasUnsafeLocalState(id)).toBe(false);
+    store().reportProblem({ kind: 'unknown' });
+    expect(hasUnsafeLocalState(id)).toBe(true);
   });
 
   it('ignores writes to other plans', () => {

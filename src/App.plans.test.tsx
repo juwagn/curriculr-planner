@@ -67,6 +67,25 @@ describe('App: opening and creating plans', () => {
     useUiStore.getState().setTourPending(false);
   });
 
+  it('"Öffnen" keeps unsaved changes of the plan that is already open', async () => {
+    const doc = { ...createDemoDoc(), meta: { name: 'Stand', lastSaved: '2026-01-01T00:00:00.000Z' } };
+    doc.schoolyear.id = 'kaputt';
+    await storage.saveDoc(doc);
+    render(<App />);
+    await screen.findByText('Startseite');
+    act(() => {
+      usePlannerStore.getState().setDoc(doc);
+      localStorage.setItem('curriculr-planner:doc:kaputt', JSON.stringify({ ...doc, meta: { name: 'Fremd', lastSaved: '2030' } }));
+      usePlannerStore.getState().updateMeta({ name: 'Ungespeichert' });
+    });
+    await click('oeffnen');
+    expect(await screen.findByText('Editor')).toBeInTheDocument();
+    expect(usePlannerStore.getState().doc?.meta.name).toBe('Ungespeichert');
+    expect(usePlannerStore.getState().saveProblem).toEqual({ kind: 'changed-elsewhere' });
+    await usePlannerStore.getState().loadDoc('kaputt');
+    expect(usePlannerStore.getState().doc?.meta.name).toBe('Ungespeichert');
+  });
+
   it('returns to the start page when the open plan is closed', async () => {
     render(<App />);
     await click('demo');

@@ -5,7 +5,7 @@ import { Wizard } from '@/components/wizard/Wizard';
 import { Editor } from '@/components/editor/Editor';
 import { PlanSwitcherDialog } from '@/components/welcome/PlanSwitcherDialog';
 import { storage } from '@/lib/storage';
-import { usePlannerStore } from '@/stores/planner';
+import { flushPendingSave, usePlannerStore } from '@/stores/planner';
 import { installPersistenceGuards } from '@/stores/planner-tabs';
 import { useUiStore } from '@/stores/ui';
 import { exchangeToken } from '@/lib/wp-auth';
@@ -114,6 +114,12 @@ export default function App() {
   };
 
   const openDoc = async (id: UUID): Promise<boolean> => {
+    // Already open with changes that cannot be stored: loading would drop them. Back to the
+    // editor, where the banner offers the choices.
+    if (usePlannerStore.getState().doc?.schoolyear.id === id && !flushPendingSave()) {
+      setRoute('editor');
+      return true;
+    }
     try {
       await show(await storage.loadDoc(id));
       return true;

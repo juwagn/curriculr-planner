@@ -6,7 +6,7 @@ import { downloadJson } from '@/lib/download';
 import { describePath } from '@/lib/plan-validation';
 import { CategorySchema, EventTemplateSchema, PlanEventSchema, PlannerDocumentSchema, SchoolyearSchema } from '@/lib/schemas';
 import { useHistoryStore } from './history';
-import { isDirty, markInSync, scheduleSave, writeDoc, type SaveProblem } from './planner-save';
+import { findClash, isDirty, markInSync, markUnsaved, scheduleSave, writeDoc, type SaveProblem } from './planner-save';
 import type { PlannerDocument, PlanEvent, Category, EventTemplate, WeekAnnotation, UUID, ISODate } from '@/types';
 import { uid } from '@/lib/empty-doc';
 import { annotationsForWeek, mondayOfWeek } from '@/lib/annotations';
@@ -79,6 +79,17 @@ export function flushPendingSave(): boolean {
 }
 
 /**
+ * True if replacing plan `docId` (e.g. by a server state) would lose something: changes that
+ * cannot be stored, an unresolved save problem or a state from another tab. Tries to save
+ * pending changes first, which gives the open plan a new `meta.lastSaved`.
+ */
+export function hasUnsafeLocalState(docId: UUID): boolean {
+  const { doc } = usePlannerStore.getState();
+  if (doc?.schoolyear.id !== docId) return false;
+  return !flushPendingSave() || usePlannerStore.getState().saveProblem !== null || findClash(docId) !== null;
+}
+
+/**
  * Second line of defence behind the forms: one invalid part would block saving the whole
  * plan. Checks only the changed part.
  */
@@ -139,7 +150,8 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   async loadDoc(id) {
-    flushPendingSave();
+    // Reloading the open plan must not drop changes that could not be stored.
+    if (!flushPendingSave() && get().doc?.schoolyear.id === id) return;
     const doc = await storage.loadDoc(id);
     get().setDoc(doc);
     await storage.setActiveDoc(id);
@@ -164,6 +176,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   },
 
   reportProblem(saveProblem) {
+    if (saveProblem.kind === 'deleted-elsewhere') markUnsaved();
     set({ savingState: 'error', saveProblem });
   },
 

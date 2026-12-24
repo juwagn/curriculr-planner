@@ -16,8 +16,12 @@ export type SaveResult = { ok: true; doc: PlannerDocument } | { ok: false; probl
 
 const SAVE_DELAY_MS = 300;
 
-/** The stored state this tab last loaded or wrote; `lastSaved` is null for a plan never stored yet. */
-let known: { id: UUID; lastSaved: string | null } | null = null;
+/**
+ * The stored text this tab last loaded or wrote. The whole text, because an imported backup can
+ * differ while carrying the same time stamp. `null`: never stored yet; `undefined`: storage
+ * already held something else.
+ */
+let known: { id: UUID; text: string | null | undefined } | null = null;
 let dirty = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -35,7 +39,14 @@ export function markInSync(doc: PlannerDocument | null) {
     return;
   }
   const id = doc.schoolyear.id;
-  known = { id, lastSaved: storage.readLastSaved(id) === null ? null : doc.meta.lastSaved };
+  const lastSaved = storage.readLastSaved(id);
+  const sameState = lastSaved === null || lastSaved === doc.meta.lastSaved;
+  known = { id, text: sameState ? storage.getRawDoc(id) : undefined };
+}
+
+/** The open plan exists only in this tab, so closing it would lose it. */
+export function markUnsaved() {
+  dirty = true;
 }
 
 export function isDirty(): boolean {
@@ -51,8 +62,8 @@ export function scheduleSave(save: () => void) {
 /** Has storage moved on since this tab last looked? */
 export function findClash(id: UUID): SaveProblem | null {
   if (known?.id !== id) return null;
-  const stored = storage.readLastSaved(id);
-  if (stored === known.lastSaved) return null;
+  const stored = storage.getRawDoc(id);
+  if (stored === known.text) return null;
   return { kind: stored === null ? 'deleted-elsewhere' : 'changed-elsewhere' };
 }
 
@@ -76,14 +87,15 @@ function problemOf(err: unknown): SaveProblem {
 /** `force` writes even if another tab changed or deleted the stored plan. */
 export function writeDoc(doc: PlannerDocument, force = false): SaveResult {
   clearTimer();
-  const id = doc.schoolyear.id;
   try {
+    const id = doc.schoolyear.id;
     const clash = force ? null : findClash(id);
     if (clash) return { ok: false, problem: clash };
     const previous = (force && storage.readLastSaved(id)) || doc.meta.lastSaved;
     const stamped = { ...doc, meta: { ...doc.meta, lastSaved: nextStamp(previous) } };
-    storage.saveDocSync(stamped);
-    markInSync(stamped);
+    const text = storage.saveDocSync(stamped);
+    dirty = false;
+    known = { id, text };
     return { ok: true, doc: stamped };
   } catch (err) {
     return { ok: false, problem: problemOf(err) };

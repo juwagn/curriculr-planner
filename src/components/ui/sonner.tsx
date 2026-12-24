@@ -1,13 +1,14 @@
-import { useTheme } from "next-themes"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  // The page theme is pinned via data-theme; follow it instead of the OS setting.
+  const theme = document.documentElement.dataset.theme === "dark" ? "dark" : "light"
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={theme}
+      containerAriaLabel="Meldungen"
       className="toaster group"
       icons={{
         success: (
@@ -35,6 +36,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
         } as React.CSSProperties
       }
       toastOptions={{
+        closeButtonAriaLabel: "Meldung schließen",
         classNames: {
           toast: "cn-toast",
         },

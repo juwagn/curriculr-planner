@@ -13,6 +13,8 @@ export function EditorToolbar() {
   const setQuarter = useUiStore((s) => s.setQuarter);
   const viewMode = useUiStore((s) => s.viewMode);
   const setViewMode = useUiStore((s) => s.setViewMode);
+  const notesOpen = useUiStore((s) => s.notesSidebarOpen);
+  const templatesOpen = useUiStore((s) => s.templatesSidebarOpen);
   const toggleNotes = useUiStore((s) => s.toggleNotesSidebar);
   const toggleTemplates = useUiStore((s) => s.toggleTemplatesSidebar);
   const openCreate = useUiStore((s) => s.openCreateEvent);
@@ -28,7 +30,7 @@ export function EditorToolbar() {
   };
 
   const tabClass = (active: boolean) =>
-    `relative -mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 px-3 text-[15px] font-semibold transition-colors lg:min-h-9 ${
+    `relative -mb-px flex focus-visible:z-10 min-h-11 min-w-11 items-center justify-center border-b-2 px-3 text-[15px] font-semibold transition-colors lg:min-h-9 ${
       active
         ? 'border-[var(--cl-marine-800)] text-[var(--cl-marine-800)]'
         : 'border-transparent text-[var(--cl-ink-500)] hover:text-[var(--cl-ink-900)]'
@@ -68,11 +70,11 @@ export function EditorToolbar() {
         <Button variant="ghost" size="icon-sm" className="size-11 lg:size-9" disabled={!canRedo} onClick={redo} aria-label="Wiederholen" title="Wiederholen (Strg+Umschalt+Z)">
           <Redo2 />
         </Button>
-        <Button data-tour="templates-btn" variant="outline" size="sm" className="h-11 px-3 text-[13px] lg:h-9" onClick={toggleTemplates} aria-label="Vorlagen anzeigen" title="Vorlagen">
+        <Button data-tour="templates-btn" variant="outline" size="sm" className="h-11 px-3 text-[13px] lg:h-9" onClick={toggleTemplates} aria-expanded={templatesOpen} title="Vorlagen anzeigen">
           <LayoutTemplate />
           Vorlagen
         </Button>
-        <Button variant="outline" size="sm" className="h-11 px-3 text-[13px] lg:h-9" onClick={toggleNotes}>
+        <Button variant="outline" size="sm" className="h-11 px-3 text-[13px] lg:h-9" onClick={toggleNotes} aria-expanded={notesOpen}>
           <StickyNote />
           Notizen
         </Button>

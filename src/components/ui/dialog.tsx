@@ -6,6 +6,11 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import {
+  captureFocusTargets,
+  registerFocusTargets,
+  restoreFocus,
+} from "./dialog-focus"
 
 function Dialog({
   ...props
@@ -47,36 +52,91 @@ function DialogOverlay({
   )
 }
 
+/** Remembers the opener; rendered inside the content so it mounts with every opening. */
+function FocusTargetsKeeper({
+  targetsRef,
+}: {
+  targetsRef: React.RefObject<HTMLElement[]>
+}) {
+  const [targets] = React.useState(captureFocusTargets)
+  const ref = React.useRef<HTMLSpanElement>(null)
+  React.useLayoutEffect(() => {
+    targetsRef.current = targets
+    const dialog = ref.current?.closest('[data-slot="dialog-content"]')
+    if (dialog) registerFocusTargets(dialog, targets)
+  }, [targets, targetsRef])
+  return <span ref={ref} hidden />
+}
+
+/**
+ * Never taller than the viewport: the title row and the close button stay put,
+ * the body scrolls and `DialogFooter` sticks to its lower edge.
+ * `scrollBody={false}` is for dialogs with their own scrolling panes; children
+ * then lay themselves out in the flex column.
+ */
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  scrollBody = true,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  scrollBody?: boolean
 }) {
+  const targetsRef = React.useRef<HTMLElement[]>([])
+  const items = React.Children.toArray(children)
+  const first = items[0]
+  const hasHeader =
+    React.isValidElement(first) &&
+    (first.type === DialogTitle || first.type === DialogHeader)
+
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-[var(--radius-card)] bg-popover p-4 text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-1rem)] w-[calc(100%-2rem)] max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-card)] bg-popover text-sm text-popover-foreground shadow-[var(--shadow-modal)] ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event)
+          if (event.defaultPrevented) return
+          event.preventDefault()
+          restoreFocus(event.currentTarget as Element | null, targetsRef.current)
+        }}
         {...props}
       >
-        {children}
+        <FocusTargetsKeeper targetsRef={targetsRef} />
+        {scrollBody ? (
+          <>
+            {(hasHeader || showCloseButton) && (
+              <div className="flex min-h-13 shrink-0 items-center py-2 pr-16 pl-4">
+                {hasHeader && first}
+              </div>
+            )}
+            <div
+              data-slot="dialog-body"
+              className="relative flex min-h-0 flex-col gap-4 overflow-y-auto scroll-pb-20 px-4 pt-1 pb-4 *:shrink-0 has-data-[slot=dialog-footer]:pb-0"
+            >
+              {hasHeader ? items.slice(1) : items}
+            </div>
+          </>
+        ) : (
+          children
+        )}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              className="absolute top-1.5 right-2"
               size="icon-sm"
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              <span className="sr-only">Schließen</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -107,7 +167,9 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        "sticky bottom-0 z-10 -mx-4 flex flex-wrap justify-end gap-2 border-t bg-muted px-4 py-3",
+        // low windows (high zoom): keep the buttons in one compact row
+        "[@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:*:data-[slot=button]:h-9 [@media(max-height:480px)]:*:data-[slot=button]:px-2 [@media(max-height:480px)]:*:data-[slot=button]:text-xs",
         className
       )}
       {...props}
@@ -115,7 +177,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">Schließen</Button>
         </DialogPrimitive.Close>
       )}
     </div>

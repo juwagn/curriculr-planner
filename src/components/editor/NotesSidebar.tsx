@@ -5,12 +5,15 @@ import { computeSchoolweeks } from '@/lib/schoolweeks';
 import { NotePopover } from './NotePopover';
 import { X } from 'lucide-react';
 import { annotationsForWeek } from '@/lib/annotations';
+import { useDismissablePanel } from './useDismissablePanel';
 
 export function NotesSidebar() {
   const open = useUiStore((s) => s.notesSidebarOpen);
   const toggle = useUiStore((s) => s.toggleNotesSidebar);
   const doc = usePlannerStore((s) => s.doc);
   const [editSw, setEditSw] = useState<number | null>(null);
+
+  const panelRef = useDismissablePanel<HTMLElement>(open, toggle);
 
   if (!open || !doc) return null;
 
@@ -20,17 +23,24 @@ export function NotesSidebar() {
   return (
     <>
       <aside
-        className="fixed top-0 right-0 h-full w-80 bg-[var(--color-paper-card)] border-l border-[var(--color-ink-200)] z-40 flex flex-col"
+        ref={panelRef}
+        id="notes-sidebar"
+        aria-label="Anmerkungen"
+        className="fixed top-0 right-0 h-full w-80 max-w-full bg-[var(--color-paper-card)] border-l border-[var(--color-ink-200)] z-40 flex flex-col"
         style={{ boxShadow: 'var(--shadow-modal)' }}
       >
         <div className="px-4 py-3 border-b border-[var(--color-ink-200)] flex items-center justify-between">
-          <h3 className="font-semibold text-[15px] text-[var(--color-marine-800)]">Anmerkungen</h3>
+          <h2 className="font-semibold text-[15px] text-[var(--color-marine-800)]">Anmerkungen</h2>
           <button
+            type="button"
+            data-initial-focus
             onClick={toggle}
-            className="p-1 hover:bg-[var(--color-paper-bg)] rounded-[var(--radius-default)] transition-colors"
+            aria-label="Anmerkungen schließen"
+            title="Schließen"
+            className="-mr-2 flex size-11 items-center justify-center lg:size-9 hover:bg-[var(--color-paper-bg)] rounded-[var(--radius-default)] transition-colors"
             style={{ transitionDuration: 'var(--dur-state)' }}
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-2">

@@ -37,7 +37,7 @@ describe('NotePopover', () => {
     expect(text()).toHaveValue('');
   });
 
-  it('meldet eine inzwischen gelöschte Anmerkung und bleibt offen', async () => {
+  it('meldet eine inzwischen gelöschte Notiz und bleibt offen', async () => {
     const onClose = vi.fn();
     render(<NotePopover week={week()} annotationId="n1" onClose={onClose} />);
     await userEvent.type(text(), ' und neu');
@@ -92,6 +92,18 @@ describe('NotePopover: Rückfrage und Rückgängig', () => {
     expect(options.action.label).toBe('Rückgängig');
     act(() => options.action.onClick());
     expect(store().doc!.annotations).toMatchObject([{ id: 'n1', text: 'Alt' }]);
+  });
+
+  it('Rückgängig nach weiteren Änderungen: gleiche ID, alte Position', async () => {
+    store().addAnnotation('2026-09-07', 'Zweite');
+    render(<NotePopover week={week()} annotationId="n1" onClose={() => {}} />);
+    await click('Löschen');
+    act(() => { store().addAnnotation('2026-09-07', 'Dritte'); });
+    const [, options] = vi.mocked(toast).mock.calls[0] as unknown as [string, { action: { onClick(): void } }];
+    act(() => options.action.onClick());
+    const notes = [...store().doc!.annotations].sort((a, b) => a.order - b.order);
+    expect(notes.map((n) => [n.text, n.order])).toEqual([['Alt', 0], ['Zweite', 1], ['Dritte', 2]]);
+    expect(notes[0].id).toBe('n1');
   });
 
   it('zeigt das Datum als TT.MM.', () => {

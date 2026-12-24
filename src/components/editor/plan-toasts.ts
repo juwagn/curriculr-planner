@@ -1,6 +1,7 @@
 import { toast } from 'sonner';
 import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
+import { annotationsForWeek } from '@/lib/annotations';
 import { quartersOfEvent } from '@/lib/quarters';
 import type { PlanEvent, PlannerDocument, WeekAnnotation } from '@/types';
 
@@ -36,24 +37,20 @@ export function deleteEventWithUndo(event: PlanEvent): void {
     `„${event.title}“ gelöscht.`,
     before,
     (doc) => doc.events.some((e) => e.id === event.id),
-    () => {
-      const categories = store().doc?.categories ?? [];
-      const known = categories.some((c) => c.id === event.categoryId);
-      store().addEvent(known ? event : { ...event, categoryId: categories[0]?.id ?? event.categoryId });
-    }
+    () => void store().restoreEvent(event)
   );
 }
 
 export function deleteNoteWithUndo(note: WeekAnnotation): void {
   const before = store().doc;
   if (!before) return;
+  const index = annotationsForWeek(before.annotations, note.weekStart).findIndex((a) => a.id === note.id);
   store().deleteAnnotation(note.id);
-  let restored: string | null = null;
   offerUndo(
     'Notiz gelöscht.',
     before,
-    (doc) => doc.annotations.some((a) => a.id === note.id || a.id === restored),
-    () => { restored = store().addAnnotation(note.weekStart, note.text); }
+    (doc) => doc.annotations.some((a) => a.id === note.id),
+    () => store().restoreAnnotation(note, index)
   );
 }
 

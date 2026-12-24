@@ -15,15 +15,26 @@ export function splitKeywords(text: string): string[] {
   return text.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-export function toCategories(drafts: CategoryDraft[]): Category[] {
-  return drafts.map(({ keywordText, ...c }) => ({
-    ...c,
-    label: c.label.trim(),
-    // A label without letters or digits ("***") yields no slug, but the plan needs one.
-    slug: c.slug || slugify(c.label) || 'kategorie',
-    keywords: splitKeywords(keywordText)
-  }));
+/** Unfinished input as is; names and slugs may still be empty. */
+export function fromDrafts(drafts: CategoryDraft[]): Category[] {
+  return drafts.map(({ keywordText, ...c }) => ({ ...c, keywords: splitKeywords(keywordText) }));
 }
+
+/** Gives new categories a unique slug derived from the final name; existing slugs stay. */
+export function withSlugs(categories: Category[]): Category[] {
+  const taken = new Set(categories.map((c) => c.slug));
+  const unique = (label: string) => {
+    // A label without letters or digits ("***") yields no slug, but the plan needs one.
+    const base = slugify(label) || 'kategorie';
+    let slug = base;
+    for (let n = 2; taken.has(slug); n++) slug = `${base}-${n}`;
+    taken.add(slug);
+    return slug;
+  };
+  return categories.map((c) => ({ ...c, label: c.label.trim(), slug: c.slug || unique(c.label) }));
+}
+
+export const toCategories = (drafts: CategoryDraft[]): Category[] => withSlugs(fromDrafts(drafts));
 
 /** A new, still unnamed category in the first unused palette color. */
 export function newCategoryDraft(existing: Pick<Category, 'color'>[]): CategoryDraft {

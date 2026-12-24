@@ -34,21 +34,18 @@ interface Props {
   initial: Step1Data;
   onCancel(): void;
   onNext(data: Step1Data): void;
-  /** Called once the user has changed something. */
-  onTouched?(): void;
+  /** Receives the unfinished input after every change. */
+  onChange?(data: Step1Data): void;
 }
 
 const inputId = (field: string) => `wizard-${field}`;
 const errorId = 'wizard-step1-error';
 
-export function Step1Schoolyear({ initial, onCancel, onNext, onTouched }: Props) {
+export function Step1Schoolyear({ initial, onCancel, onNext, onChange }: Props) {
   const [data, setState] = useState<Step1Data>(initial);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
 
-  const touched = data !== initial;
-  useEffect(() => {
-    if (touched) onTouched?.();
-  }, [touched, onTouched]);
+  useEffect(() => onChange?.(data), [data, onChange]);
 
   // Any correction may solve the problem (some rules compare two fields), so the message goes.
   const setData = (change: (d: Step1Data) => Step1Data) => {

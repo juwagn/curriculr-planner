@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { CategoryFields } from './CategoryFields';
 import { focusCategoryName } from './focus-category';
 import { useReportUnsaved } from './unsaved';
+import { sameValue } from '@/lib/same-value';
 
 export function CategoriesTab() {
   const doc = usePlannerStore((s) => s.doc);
@@ -22,7 +23,7 @@ export function CategoriesTab() {
   const reassignCategory = usePlannerStore((s) => s.reassignCategory);
   const [cats, setCats] = useState<CategoryDraft[]>(() => (doc?.categories ?? []).map(toDraft));
   const [saved, setSaved] = useState(cats);
-  useReportUnsaved(cats !== saved);
+  useReportUnsaved(!sameValue(cats, saved));
   const [pendingDelete, setPendingDelete] = useState<Category | null>(null);
   const [reassignTo, setReassignTo] = useState<string>('');
   const [showMissing, setShowMissing] = useState(false);
@@ -62,10 +63,17 @@ export function CategoriesTab() {
     // Refuse before events are moved; this also stores the other rows.
     if (!allNamed(next)) return;
     reassignCategory(pendingDelete.id, reassignTo);
-    if (!updateCategories(toCategories(next))) return;
-    setCats(next);
-    setSaved(next);
+    const stored = toCategories(next);
+    if (!updateCategories(stored)) return;
+    showStored(stored);
     toast.success('Kategorie gelöscht, Termine umgehängt');
+  };
+
+  /** Continue with what the plan holds now, e.g. the slugs given to new categories. */
+  const showStored = (stored: Category[]) => {
+    const drafts = stored.map(toDraft);
+    setCats(drafts);
+    setSaved(drafts);
   };
 
   const allNamed = (list: CategoryDraft[]) => {
@@ -79,8 +87,10 @@ export function CategoriesTab() {
   };
 
   const save = () => {
-    if (!allNamed(cats) || !updateCategories(toCategories(cats))) return;
-    setSaved(cats);
+    if (!allNamed(cats)) return;
+    const next = toCategories(cats);
+    if (!updateCategories(next)) return;
+    showStored(next);
     toast.success('Kategorien gespeichert');
   };
 

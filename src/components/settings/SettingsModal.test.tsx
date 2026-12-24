@@ -93,4 +93,28 @@ describe('SettingsModal: ungespeicherte Änderungen', () => {
       expect(el).toHaveAccessibleName();
     }
   });
+
+  it('nimmt die Rückfrage nach dem Speichern zurück', async () => {
+    open('groups');
+    await click('Eltern entfernen');
+    await userEvent.keyboard('{Escape}');
+    await click('Speichern');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await click('Kollegium entfernen');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it.each<[SettingsTab, () => Promise<unknown>]>([
+    ['schoolyear', () => userEvent.type(screen.getByLabelText('Schuljahr'), 'x{Backspace}')],
+    ['categories', () => userEvent.type(screen.getAllByLabelText('Name der Kategorie')[0], 'x{Backspace}')],
+    ['groups', async () => {
+      await userEvent.type(screen.getByLabelText('Neue Gruppe'), 'AG{Enter}');
+      await click('AG entfernen');
+    }]
+  ])('%s: ändern und zurückändern fragt nicht', async (tab, edit) => {
+    open(tab);
+    await edit();
+    await click(/^Info & Datenschutz/);
+    expect(ui().settingsTab).toBe('info');
+  });
 });

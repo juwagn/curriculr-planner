@@ -13,6 +13,7 @@ import { getQuarterRange, suggestQuarterBoundaries } from '@/lib/schoolweeks';
 import { validateQuarterBoundaries } from '@/lib/quarters';
 import { formatDate } from '@/lib/date-format';
 import { useReportUnsaved } from './unsaved';
+import { sameValue } from '@/lib/same-value';
 
 export function SchoolyearTab() {
   const doc = usePlannerStore((s) => s.doc);
@@ -20,7 +21,7 @@ export function SchoolyearTab() {
   const [sy, setDraft] = useState(() => doc?.schoolyear);
   const [saved, setSaved] = useState(sy);
   const [problem, setProblem] = useState<FieldProblem | null>(null);
-  useReportUnsaved(sy !== saved);
+  useReportUnsaved(!sameValue(sy, saved));
   const uid = useId();
 
   if (!doc || !sy) return null;

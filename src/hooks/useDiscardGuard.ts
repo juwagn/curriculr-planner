@@ -16,6 +16,9 @@ export function useDiscardGuard(dirty: boolean): DiscardGuard {
   const [pending, setPending] = useState<{ action: () => void } | null>(null);
   const returnTo = useRef<Element | null>(null);
 
+  // Saved or changed back while being asked: the question is settled.
+  if (pending && !dirty) setPending(null);
+
   const request = (action: () => void) => {
     if (!dirty) return action();
     if (!pending) returnTo.current = document.activeElement;
@@ -26,7 +29,7 @@ export function useDiscardGuard(dirty: boolean): DiscardGuard {
     if (returnTo.current instanceof HTMLElement) returnTo.current.focus();
   };
   return {
-    asking: pending !== null,
+    asking: pending !== null && dirty,
     request,
     dismiss: (action) => (pending ? keep() : request(action)),
     keep,

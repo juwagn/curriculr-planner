@@ -40,6 +40,13 @@ describe('Wizard: Abbruch', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
+  it('fragt nicht, wenn alles wieder wie am Anfang ist', async () => {
+    date(/Erster Schultag/, '2026-08-24');
+    date(/Erster Schultag/, '');
+    await userEvent.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
   it('fragt auch in Schritt 2 zurück', async () => {
     await toStep2();
     await userEvent.keyboard('{Escape}');
@@ -113,5 +120,26 @@ describe('Wizard: Schritte', () => {
     expect(screen.getByText('24.08.2026')).toBeInTheDocument();
     expect(screen.getByText(/29\.01\.2027/)).toBeInTheDocument();
     expect(screen.queryByText(/2026-08/)).toBeNull();
+  });
+
+  it('bildet das Kürzel neuer Kategorien erst am Ende und eindeutig', async () => {
+    await toStep2();
+    await click('Kategorie hinzufügen');
+    await click(/Zurück/);
+    await click(/Weiter/);
+    await userEvent.type(screen.getAllByLabelText('Name der Kategorie').at(-1)!, 'Prüfung');
+    await click(/Weiter/);
+    await click(/Plan erstellen/);
+    expect(onComplete.mock.calls[0][0].categories.at(-1)).toMatchObject({ label: 'Prüfung', slug: 'pruefung-2' });
+  });
+
+  it('nennt das Halbjahr nur, wenn das 2. Quartal im Januar endet', async () => {
+    await toStep2();
+    expect(screen.getByText(/Halbjahr im Januar/)).toBeInTheDocument();
+    await click(/Zurück/);
+    date(/Letzter Schultag/, '2026-12-18');
+    await click(/Weiter/);
+    expect(screen.getByText(/Vorschlag aus Ihrem Schuljahr/)).toBeInTheDocument();
+    expect(screen.queryByText(/Halbjahr/)).toBeNull();
   });
 });

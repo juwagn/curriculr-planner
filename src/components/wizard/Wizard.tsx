@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DiscardPrompt } from '@/components/ui/discard-prompt';
 import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 import { proposeQuarterBoundaries } from '@/lib/quarters';
+import { withSlugs } from '@/lib/category-draft';
+import { sameValue } from '@/lib/same-value';
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from '@/components/ui/dialog';
 import { Step1Schoolyear, DEFAULT_HOLIDAYS } from './Step1Schoolyear';
 import { Step2Categories } from './Step2Categories';
@@ -21,6 +23,12 @@ const currentSchoolyearLabel = () => {
   const y = new Date().getFullYear();
   return `${y}/${(y + 1).toString().slice(-2)}`;
 };
+
+/** Rows without dates are only suggestions. */
+const withoutEmptyHolidays = (data: Step1Data): Step1Data => ({
+  ...data,
+  holidays: data.holidays.filter((h) => h.start || h.end)
+});
 
 export function Wizard({ onCancel, onComplete }: Props) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -43,9 +51,12 @@ export function Wizard({ onCancel, onComplete }: Props) {
 
   // The last suggestion; boundaries that still equal it follow a changed schoolyear.
   const [suggestion, setSuggestion] = useState<Step2Data['quarterBoundaries'] | null>(null);
-  const [touched, setTouched] = useState(false);
-  const markTouched = useCallback(() => setTouched(true), []);
-  const guard = useDiscardGuard(touched);
+  // What the steps show without any input of the user.
+  const [pristine] = useState({ step1, step2 });
+  const untouched =
+    sameValue(withoutEmptyHolidays(step1), withoutEmptyHolidays(pristine.step1)) &&
+    sameValue(step2, { ...pristine.step2, quarterBoundaries: suggestion ?? pristine.step2.quarterBoundaries });
+  const guard = useDiscardGuard(!untouched);
 
   // The pressed button is gone after a step change: continue at the step heading.
   const headingRef = useRef<HTMLParagraphElement>(null);
@@ -61,7 +72,7 @@ export function Wizard({ onCancel, onComplete }: Props) {
     doc.schoolyear.holidays = one.holidays;
     doc.schoolyear.stateCode = one.stateCode;
     doc.schoolyear.quarterBoundaries = [...two.quarterBoundaries];
-    doc.categories = two.categories;
+    doc.categories = withSlugs(two.categories);
     doc.availableGroups = two.availableGroups;
     return doc;
   };
@@ -107,7 +118,7 @@ export function Wizard({ onCancel, onComplete }: Props) {
           <Step1Schoolyear
             initial={step1}
             onCancel={() => guard.request(onCancel)}
-            onTouched={markTouched}
+            onChange={setStep1}
             onNext={finishStep1}
           />
         )}
@@ -116,7 +127,7 @@ export function Wizard({ onCancel, onComplete }: Props) {
             initial={step2}
             schoolyear={step1}
             suggested={suggestion !== null && isSuggested(step2.quarterBoundaries)}
-            onTouched={markTouched}
+            onChange={setStep2}
             onBack={(data) => {
               setStep2(data);
               setStep(1);

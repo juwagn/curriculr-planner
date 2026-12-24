@@ -21,4 +21,10 @@ describe('category-draft', () => {
       { label: 'Prüfung', slug: 'pruefung' }, { label: '***', slug: 'kategorie' }
     ]);
   });
+
+  it('gives new categories unique slugs and keeps the existing ones', () => {
+    const draft = newCategoryDraft([]);
+    const result = toCategories([{ ...draft, label: 'Konferenz' }, toDraft(category), { ...draft, label: 'konferenz' }]);
+    expect(result.map((c) => c.slug)).toEqual(['konferenz-2', 'konferenz', 'konferenz-3']);
+  });
 });

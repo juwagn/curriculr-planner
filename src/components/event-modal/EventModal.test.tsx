@@ -338,4 +338,29 @@ describe('EventModal: Entwurf, Rückfrage, Rückmeldung', () => {
     act(() => options.action.onClick());
     expect(doc().events).toHaveLength(1);
   });
+
+  it('fragt nicht, wenn alles wieder wie vorher ist', async () => {
+    openWith('edit');
+    await userEvent.type(screen.getByLabelText('Standort'), 'A{Backspace}');
+    await userEvent.type(screen.getByLabelText('Bemerkung'), 'A{Backspace}');
+    await userEvent.type(screen.getByLabelText(/Titel/), 'e{Backspace}');
+    await userEvent.keyboard('{Escape}');
+    expect(isOpen()).toBe(false);
+  });
+
+  it('Rückgängig ordnet den Termin der Ersatzkategorie zu', async () => {
+    openWith('edit');
+    await click('Löschen');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Löschen' }).at(-1)!);
+    const [, options] = vi.mocked(toast).mock.calls[0] as unknown as [string, ToastOptions];
+    const [, , old, , replacement] = doc().categories;
+    act(() => {
+      const store = usePlannerStore.getState();
+      store.addAnnotation('2026-09-07', 'Später');
+      store.reassignCategory(old.id, replacement.id);
+      store.updateCategories(doc().categories.filter((c) => c.id !== old.id));
+      options.action.onClick();
+    });
+    expect(doc().events[0].categoryId).toBe(replacement.id);
+  });
 });

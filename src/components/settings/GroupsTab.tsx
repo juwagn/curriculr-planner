@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 import { useReportUnsaved } from './unsaved';
+import { sameValue } from '@/lib/same-value';
 
 const SUGGESTED_GROUPS = [
   'Lehrkräfte',
@@ -28,7 +29,7 @@ export function GroupsTab() {
   const [saved, setSaved] = useState(groups);
   const [input, setInput] = useState('');
   const inputId = useId();
-  useReportUnsaved(groups !== saved || input.trim() !== '');
+  useReportUnsaved(!sameValue(groups, saved) || input.trim() !== '');
 
   const add = (value?: string) => {
     const v = (value ?? input).trim();

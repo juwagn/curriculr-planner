@@ -75,9 +75,9 @@ function changedFields(base: PlanEvent, form: PlanEvent): Partial<PlanEvent> {
     ...(form.end !== base.end && { end: form.end }),
     ...(TIME_KEYS.some((k) => form[k] !== base[k]) && { allDay, startTime, endTime }),
     ...(form.categoryId !== base.categoryId && { categoryId: form.categoryId }),
-    ...(form.location !== base.location && { location: form.location }),
-    ...(form.notes !== base.notes && { notes: form.notes }),
-    ...(form.groups.join('\n') !== base.groups.join('\n') && { groups: normalizeGroups(form.groups) })
+    ...((form.location ?? '') !== (base.location ?? '') && { location: form.location }),
+    ...((form.notes ?? '') !== (base.notes ?? '') && { notes: form.notes }),
+    ...([...form.groups].sort().join('\n') !== [...base.groups].sort().join('\n') && { groups: normalizeGroups(form.groups) })
   };
 }
 
@@ -156,7 +156,9 @@ function EventForm({ doc, eventId, presetDate, draft }: FormProps) {
 
   const handleTitle = (title: string) => {
     const matched = guessCategory ? matchCategoryByKeywords(title, doc.categories) : null;
-    change(matched ? { title, categoryId: matched } : { title });
+    // Back to the original title: the guess goes too.
+    const guessed = guessCategory && title === base.title ? base.categoryId : matched;
+    change(guessed ? { title, categoryId: guessed } : { title });
   };
 
   const handleStart = (start: string) => {

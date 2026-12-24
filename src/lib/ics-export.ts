@@ -1,6 +1,8 @@
 import type { PlannerDocument, PlanEvent } from '@/types';
 import { addDays, format, parseISO } from 'date-fns';
 
+export { slugify } from './slugify';
+
 function escapeText(s: string): string {
   return s.replace(/\\/g, '\\\\').replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\r/g, '').replace(/\n/g, '\\n');
 }
@@ -52,13 +54,17 @@ function buildEvent(e: PlanEvent, doc: PlannerDocument): string[] {
   lines.push(`DTSTAMP:${nowStamp()}`);
   lines.push(`SUMMARY:${escapeText(e.title)}`);
 
+  // RFC 5545 forbids an end before the start; calendars reject such events.
+  const endDate = e.end < e.start ? e.start : e.end;
   if (e.allDay) {
-    const endExclusive = format(addDays(parseISO(e.end), 1), 'yyyyMMdd');
+    const endExclusive = format(addDays(parseISO(endDate), 1), 'yyyyMMdd');
     lines.push(`DTSTART;VALUE=DATE:${fmtDate(e.start)}`);
     lines.push(`DTEND;VALUE=DATE:${endExclusive}`);
   } else {
-    lines.push(`DTSTART:${fmtDateTime(e.start, e.startTime ?? '00:00')}`);
-    lines.push(`DTEND:${fmtDateTime(e.end, e.endTime ?? '23:59')}`);
+    const dtStart = fmtDateTime(e.start, e.startTime ?? '00:00');
+    const dtEnd = fmtDateTime(endDate, e.endTime ?? '23:59');
+    lines.push(`DTSTART:${dtStart}`);
+    lines.push(`DTEND:${dtEnd < dtStart ? dtStart : dtEnd}`);
   }
 
   if (e.location) lines.push(`LOCATION:${escapeText(e.location)}`);
@@ -87,12 +93,4 @@ export function buildIcs(doc: PlannerDocument): string {
   for (const e of doc.events) lines.push(...buildEvent(e, doc));
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
-}
-
-export function slugify(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

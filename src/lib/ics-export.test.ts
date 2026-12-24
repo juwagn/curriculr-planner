@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildIcs } from './ics-export';
+import { buildIcs, slugify } from './ics-export';
+import { slugify as sharedSlugify } from './slugify';
 import { createEmptyDoc } from '@/stores/planner';
 
 describe('buildIcs', () => {
@@ -114,4 +115,20 @@ describe('buildIcs', () => {
     const unfolded = ics.replace(/\r\n /g, '');
     expect(unfolded).toContain(`SUMMARY:${title}`);
   });
+
+  it('never writes DTEND before DTSTART', () => {
+    const doc = createEmptyDoc('Plan', '2026/27', '2026-08-24', '2026-08-31', '2027-07-16');
+    const base = { categoryId: doc.categories[0].id, groups: [] };
+    doc.events.push(
+      { ...base, id: 'late', title: 'Nacht', start: '2026-09-15', end: '2026-09-15', allDay: false, startTime: '22:00', endTime: '01:00' },
+      { ...base, id: 'reversed', title: 'Verdreht', start: '2026-09-15', end: '2026-09-10', allDay: true }
+    );
+    const ics = buildIcs(doc);
+    expect(ics).toContain('DTSTART:20260915T220000\r\nDTEND:20260915T220000');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20260915\r\nDTEND;VALUE=DATE:20260916');
+  });
+});
+
+it('shares one slugify implementation', () => {
+  expect(slugify).toBe(sharedSlugify);
 });

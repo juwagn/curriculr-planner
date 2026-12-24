@@ -75,7 +75,7 @@ describe('schoolyear', () => {
 
 describe('describePath', () => {
   it('names area, number and field', () => {
-    expect(describePath(['events', 3, 'end'])).toBe('Termin 4, Feld „Enddatum“');
+    expect(describePath(['events', 3, 'end'])).toBe('Termin 4, Feld „Endedatum“');
     expect(describePath(['schoolyear', 'holidays', 0, 'label'])).toBe('Schuljahr, Ferien 1, Feld „Bezeichnung“');
     expect(new InvalidDocError(['meta', 'name']).message).toBe('Plan, Feld „Name“ fehlt oder ist ungültig.');
   });

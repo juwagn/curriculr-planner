@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import { toast } from 'sonner';
 import App from './App';
 import { VERIFIER_KEY, challengeFor } from '@/lib/login-binding';
 import { startIservLogin } from '@/lib/wp-auth-actions';
@@ -52,7 +53,11 @@ beforeEach(() => {
   // jsdom has no matchMedia; the real Toaster needs it.
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  // Sonner shows active messages again in the next Toaster, that is in the next test.
+  toast.dismiss();
+  vi.unstubAllGlobals();
+});
 
 describe('return from IServ login', () => {
   it('redeems the code once with the matching verifier and deletes it (StrictMode)', async () => {

@@ -5,9 +5,19 @@ updates:
     schedule:
       interval: weekly
     groups:
+      # These packages only work in the same version.
+      vitest:
+        patterns: [vitest, '@vitest/*']
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Has to match the Node version in .nvmrc.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

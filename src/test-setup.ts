@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom';
+import '@testing-library/jest-dom/vitest';
 
 // Node.js v26 defines `localStorage` on globalThis as `undefined`, which
 // prevents vitest from forwarding jsdom's localStorage onto the test global.

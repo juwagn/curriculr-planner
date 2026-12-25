@@ -18,7 +18,7 @@ describe('Step2Categories', () => {
         onNext={() => {}}
       />
     );
-    expect(screen.getAllByPlaceholderText(/Label/i)).toHaveLength(7);
+    expect(screen.getAllByLabelText('Name der Kategorie')).toHaveLength(7);
   });
 
   it('rejects empty quarter boundaries', async () => {

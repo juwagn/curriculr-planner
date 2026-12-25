@@ -45,3 +45,17 @@ describe('sjKeyFromLabel', () => {
     expect(sjKeyFromLabel('///')).toBe('');
   });
 });
+
+describe('stored calendar links', () => {
+  it('drops links that do not belong to the own WordPress', () => {
+    const link = (feedUrl: string) => ({
+      schoolyearKey: 'sj', schoolyearLabel: 'x', stage: 'entwurf' as const, knownVersion: 1, feedUrl,
+      provisionedCalendars: [{ group: null, label: 'Alle', feedUrl }],
+    });
+    saveWpConfig({ enabled: true, baseUrl: 'https://s.example', links: { own: link('https://s.example/f.ics'), other: link('https://fremd.example/f.ics') } });
+    const { links } = loadWpConfig();
+    expect(links.own.feedUrl).toBe('https://s.example/f.ics');
+    expect(links.other.feedUrl).toBeUndefined();
+    expect(links.other.provisionedCalendars).toEqual([{ group: null, label: 'Alle', feedUrl: null }]);
+  });
+});

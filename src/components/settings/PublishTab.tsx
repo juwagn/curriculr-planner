@@ -3,43 +3,36 @@ import { useWpSyncStore } from '@/stores/wpSync';
 import { usePlannerStore } from '@/stores/planner';
 import { useAuthStore } from '@/stores/auth';
 import { testConnection, postProfileMap } from '@/lib/wp-sync';
-import { startIservLogin, iservLogout } from '@/lib/wp-auth-actions';
+import { startIservLogin } from '@/lib/wp-auth-actions';
 import { STAGE_LABELS, type WpStage } from '@/lib/wp-stage';
-import { sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
-import { missingGroupCalendars } from '@/lib/publish-helpers';
+import { isSameServer, normalizeBaseUrl, normalizeSjKey, sjKeyFromLabel, type WpPlanLink, type WpCalendarGroup } from '@/lib/wp-sync-config';
+import { countEvents, countOutsideSchoolyear, missingGroupCalendars } from '@/lib/publish-helpers';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { parseIcs, splitValidEvents, type ParsedEvent } from '@/lib/ics-import';
+import { parseIcsWithReport, splitValidEvents, type IcsReport } from '@/lib/ics-import';
 import { IcsImportDialog } from '@/components/import/IcsImportDialog';
+import { useCommittedInput } from '@/hooks/useCommittedInput';
 import { toast } from 'sonner';
-import { buildIcs, slugify } from '@/lib/ics-export';
-import { buildExcel } from '@/lib/excel-export';
+import { exportExcel, exportIcs } from '@/lib/export-plan';
+import { endSessionIfExpired, logoutFromWp, wpAccess } from '@/stores/wp-session';
+import type { PlanEvent } from '@/types';
 import { TriangleAlert } from 'lucide-react';
-
-function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 export function PublishTab() {
   const config     = useWpSyncStore((s) => s.config);
   const setConfig  = useWpSyncStore((s) => s.setConfig);
+  const patchStoredLink = useWpSyncStore((s) => s.patchLink);
   const doc        = usePlannerStore((s) => s.doc);
   const addEvents  = usePlannerStore((s) => s.addEvents);
   const authStatus = useAuthStore((s) => s.status);
   const claims     = useAuthStore((s) => s.claims);
-  const token      = useAuthStore((s) => s.token);
-  const logout     = useAuthStore((s) => s.logout);
 
   const [testState, setTestState] = useState({ msg: '', busy: false });
   const [pmStatus, setPmStatus]   = useState<'idle' | 'sending' | 'ok' | 'error'>('idle');
-  const [parsed, setParsed]       = useState<ParsedEvent[] | null>(null);
+  const [pmMessage, setPmMessage] = useState('');
+  const [icsReport, setIcsReport] = useState<IcsReport | null>(null);
   const fileRef                   = useRef<HTMLInputElement>(null);
 
   const docId = doc?.schoolyear.id;
@@ -51,26 +44,36 @@ export function PublishTab() {
   const suggestedLabel = doc?.meta?.name ?? '';
 
   function handleLogin() {
-    if (!config.enabled || !config.baseUrl) return;
-    void startIservLogin(config.baseUrl);
+    address.commit();
+    const now = useWpSyncStore.getState().config;
+    if (now.enabled && now.baseUrl) void startIservLogin(now.baseUrl);
   }
 
-  function handleLogout() {
-    const currentToken = token;
-    logout();
-    if (config.baseUrl && currentToken) void iservLogout(config.baseUrl, currentToken);
+  function accessOrToast() {
+    const access = wpAccess(config);
+    if (access.ok) return access;
+    toast.warning(access.message, { id: 'wp-session' });
+    return null;
   }
 
   async function onTest() {
-    if (!token) return;
+    const access = accessOrToast();
+    if (!access) return;
+    const { token } = access;
     setTestState({ msg: 'Teste…', busy: true });
-    const r = await testConnection(config, token);
+    const r = await testConnection(access.config, token);
     setTestState({ msg: r.message, busy: false });
+    endSessionIfExpired(r.reason, token);
+    if (r.reason === 'expired') toast.warning(r.message, { id: 'wp-session' });
   }
 
   function patchLink(patch: Partial<WpPlanLink>) {
     if (!docId) return;
-    const base: WpPlanLink = link ?? {
+    if (link) {
+      patchStoredLink(docId, patch);
+      return;
+    }
+    const base: WpPlanLink = {
       schoolyearKey:   suggestedSjKey,
       schoolyearLabel: suggestedLabel,
       stage:           'entwurf',
@@ -78,6 +81,12 @@ export function PublishTab() {
     };
     setConfig({ ...config, links: { ...config.links, [docId]: { ...base, ...patch } } });
   }
+
+  const address = useCommittedInput(config.baseUrl, normalizeBaseUrl, (baseUrl) =>
+    setConfig({ ...useWpSyncStore.getState().config, baseUrl }));
+  const currentKey = link?.schoolyearKey ?? suggestedSjKey;
+  // An empty key names no place on WordPress: keep the current one.
+  const sjKey = useCommittedInput(currentKey, (text) => normalizeSjKey(text) || currentKey, (schoolyearKey) => patchLink({ schoolyearKey }));
 
   // Ohne diesen Effekt bleibt `link` undefined, bis die Nutzerin zufällig ein
   // Gruppen-Checkbox oder "Erweitert"-Feld anfasst — bis dahin ist der
@@ -101,24 +110,34 @@ export function PublishTab() {
   }
 
   async function onSendProfileMap() {
-    if (!token || !docId || !link) return;
+    if (!docId || !link) return;
+    const access = accessOrToast();
+    if (!access) return;
+    const { config, token } = access;
     const sj    = link.schoolyearKey;
     const label = link.schoolyearLabel || link.schoolyearKey;
     setPmStatus('sending');
     const result = await postProfileMap(config, token, sj, label, calendarGroups);
     if (result.status === 'ok') {
-      patchLink({ provisionedCalendars: result.calendars ?? [] });
+      // The link may have changed during the request; the calendars belong to this key only.
+      const now = useWpSyncStore.getState().config;
+      if (useAuthStore.getState().token === token && isSameServer(now.baseUrl, config.baseUrl) && now.links[docId]?.schoolyearKey === sj) {
+        patchStoredLink(docId, { provisionedCalendars: result.calendars ?? [] });
+      }
       setPmStatus('ok');
     } else {
+      endSessionIfExpired(result.reason, token);
+      if (result.reason === 'expired') toast.warning(result.message, { id: 'wp-session' });
+      setPmMessage(result.message ?? '');
       setPmStatus('error');
     }
   }
 
   async function onFile(file: File) {
     try {
-      const events = parseIcs(await file.text());
-      if (events.length === 0) { toast.error('Keine Termine in der ICS gefunden'); return; }
-      setParsed(events);
+      const report = parseIcsWithReport(await file.text());
+      if (report.events.length === 0 && report.notices.length === 0) toast.error('Keine Termine in der ICS gefunden');
+      else setIcsReport(report);
     } catch (e) {
       toast.error('ICS ungültig: ' + (e as Error).message);
     }
@@ -126,19 +145,25 @@ export function PublishTab() {
 
   const availableGroups = doc?.availableGroups ?? [];
 
-  const exportIcs = () => {
-    if (!doc) return;
-    const ics = buildIcs(doc);
-    downloadBlob(`${slugify(doc.meta.name)}.ics`, new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    toast.success('ICS heruntergeladen');
-  };
-
-  const exportExcel = () => {
-    if (!doc) return;
-    const buf = buildExcel(doc);
-    downloadBlob(`${slugify(doc.meta.name)}.xlsx`, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-    toast.success('Excel heruntergeladen');
-  };
+  function onImportEvents(events: PlanEvent[]) {
+    const { valid, invalid } = splitValidEvents(events);
+    setIcsReport(null);
+    const skipped = invalid.length === 0
+      ? ''
+      : ` ${invalid.length} ungültige übersprungen: ${invalid.map((e) => e.title || '(ohne Titel)').join(', ')}.`;
+    if (valid.length === 0) {
+      toast.error(`Keine Termine importiert.${skipped}`);
+      return;
+    }
+    // Refused: the store has told the user why.
+    if (!doc || !addEvents(valid)) return;
+    const outside = countOutsideSchoolyear(valid, doc.schoolyear);
+    const subject = valid.length === 1 ? 'Er liegt' : `${outside} davon ${outside === 1 ? 'liegt' : 'liegen'}`;
+    const outsideText = outside === 0 ? '' : ` ${subject} außerhalb des Schuljahres.`;
+    const text = `${countEvents(valid.length)} importiert.${outsideText}${skipped}`;
+    if (outsideText || skipped) toast.warning(text);
+    else toast.success(text);
+  }
 
   return (
     <div className="space-y-6 max-w-xl">
@@ -149,7 +174,7 @@ export function PublishTab() {
           WordPress-Verbindung
         </h3>
         <p className="text-[13px] text-[var(--color-ink-500)]">
-          Optional. Ohne Verbindung: Planner arbeitet lokal mit Export-Funktion.
+          Optional. Ohne Verbindung bleiben Ihre Pläne auf diesem Gerät. Exportieren können Sie sie trotzdem.
         </p>
         <label className="flex items-center gap-2 text-[14px]">
           <Checkbox
@@ -161,13 +186,13 @@ export function PublishTab() {
         <div>
           <Label>WordPress-Adresse</Label>
           <Input
-            value={config.baseUrl}
             placeholder="https://schule.example"
-            onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
+            aria-label="WordPress-Adresse"
+            {...address.inputProps}
           />
         </div>
         <div className="space-y-3 border-t pt-4">
-          <p className="text-[13px] font-semibold">Anmeldung (IServ-SSO)</p>
+          <p className="text-[13px] font-semibold">Anmeldung mit IServ</p>
           {authStatus === 'authenticated' && claims ? (
             <div className="space-y-2">
               <p className="text-[13px]">
@@ -176,17 +201,17 @@ export function PublishTab() {
               </p>
               <div className="flex gap-2 flex-wrap">
                 <Button variant="outline" onClick={onTest} disabled={testState.busy}>Verbindung testen</Button>
-                <Button variant="outline" onClick={handleLogout}>Abmelden</Button>
+                <Button variant="outline" onClick={logoutFromWp}>Abmelden</Button>
               </div>
               {testState.msg && <p className="text-[13px]">{testState.msg}</p>}
             </div>
           ) : (
             <div className="space-y-2">
               <p className="text-[12px] text-[var(--color-ink-500)]">Anmeldung über IServ erforderlich.</p>
-              <Button onClick={handleLogin} disabled={!config.baseUrl || !config.enabled}>
+              <Button onClick={handleLogin} disabled={!address.draft.trim() || !config.enabled}>
                 Mit IServ anmelden
               </Button>
-              {!config.baseUrl && (
+              {!address.draft.trim() && (
                 <p className="text-[12px] text-[var(--color-warning)]">Zuerst WordPress-Adresse eintragen.</p>
               )}
             </div>
@@ -222,7 +247,7 @@ export function PublishTab() {
             ))
           ) : (
             <p className="text-[12px] text-[var(--color-ink-500)]">
-              Keine Gruppen definiert. Gruppen unter Inhalt → Gruppen hinzufügen.
+              Noch keine Gruppen vorhanden. Gruppen legen Sie unter Einstellungen → Gruppen an.
             </p>
           )}
           {(() => {
@@ -243,12 +268,16 @@ export function PublishTab() {
               {pmStatus === 'sending' ? 'Einrichten…' : 'Kalender einrichten →'}
             </Button>
             {pmStatus === 'ok'    && <p className="text-[12px] text-[var(--color-status-green)]">Eingerichtet</p>}
-            {pmStatus === 'error' && <p className="text-[12px] text-[var(--color-danger)]">Fehler beim Einrichten</p>}
+            {pmStatus === 'error' && <p className="text-[12px] text-[var(--color-danger)]">{pmMessage || 'Fehler beim Einrichten'}</p>}
           </div>
           {provisionedCalendars.length > 0 && (
             <div className="rounded-md border border-[var(--color-marine-200)] p-3 space-y-2">
               <p className="text-[12px] font-semibold text-[var(--color-ink-700)]">
                 Kalender-Links (für IServ-Abo):
+              </p>
+              <p className="rounded-md border border-[var(--cl-gold-500)] bg-[var(--cl-gold-100)] p-2 text-[12px] text-[var(--cl-on-gold)]">
+                Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen. Geben Sie Links nur an Personen weiter,
+                die alle Termine sehen dürfen.
               </p>
               {provisionedCalendars.map((cal) => {
                 const feedUrl = cal.feedUrl;
@@ -272,7 +301,10 @@ export function PublishTab() {
                       </button>
                     </>
                   ) : (
-                    <em className="text-[var(--color-ink-400)]">wird nach erstem Veröffentlichen gesetzt</em>
+                    <em className="text-[var(--color-ink-500)]">
+                      Noch kein Link. Er erscheint, sobald der Plan veröffentlicht und „Kalender einrichten“ erneut ausgeführt ist.
+                      Links zu anderen Servern werden nicht angezeigt.
+                    </em>
                   )}
                 </div>
               );
@@ -301,9 +333,9 @@ export function PublishTab() {
               <div>
                 <Label>Schuljahr-Schlüssel (WP)</Label>
                 <Input
-                  value={link?.schoolyearKey ?? suggestedSjKey}
                   placeholder="sj_2026_27"
-                  onChange={(e) => patchLink({ schoolyearKey: e.target.value })}
+                  aria-label="Schuljahr-Schlüssel (WP)"
+                  {...sjKey.inputProps}
                 />
                 <p className="text-[12px] text-[var(--color-ink-500)] mt-1">
                   Identifiziert das Schuljahr in WordPress eindeutig. Wird automatisch vorgeschlagen.
@@ -333,18 +365,18 @@ export function PublishTab() {
           Export
         </h3>
         <p className="text-[13px] text-[var(--color-ink-500)]">
-          Plan als Datei exportieren. Das Export-Menü oben rechts bietet dieselben Optionen.
+          Plan als Datei exportieren. Das Menü „Weitere Optionen“ oben rechts bietet dieselben Formate.
         </p>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" onClick={exportIcs} disabled={!doc}>
+          <Button variant="outline" onClick={() => { if (doc) exportIcs(doc); }} disabled={!doc}>
             ICS-Datei (.ics)
           </Button>
-          <Button variant="outline" onClick={exportExcel} disabled={!doc}>
+          <Button variant="outline" onClick={() => { if (doc) exportExcel(doc); }} disabled={!doc}>
             Excel-Konverter-Format (.xlsx)
           </Button>
         </div>
         <p className="text-[12px] text-[var(--color-ink-500)]">
-          Keine IServ-SSO-Anbindung? Das „JSON-Backup" (Export-Menü oben rechts) herunterladen und
+          Keine Anmeldung mit IServ? Unter „Weitere Optionen“ oben rechts „JSON-Backup (.json)“ herunterladen und
           im WordPress-Backend unter Einstellungen → Schul-Terminplan → Schuljahre in der
           Karte des jeweiligen Schuljahres hochladen.
         </p>
@@ -375,24 +407,13 @@ export function PublishTab() {
               }}
             />
             <IcsImportDialog
-              open={parsed !== null}
-              parsed={parsed ?? []}
+              open={icsReport !== null}
+              parsed={icsReport?.events ?? []}
+              notices={icsReport?.notices}
               categories={doc.categories}
               targetSchoolyear={doc.schoolyear}
-              onCancel={() => setParsed(null)}
-              onConfirm={(events) => {
-                const { valid, invalid } = splitValidEvents(events);
-                addEvents(valid);
-                setParsed(null);
-                if (invalid.length === 0) {
-                  toast.success(`${valid.length} Termine importiert`);
-                } else {
-                  toast.warning(
-                    `${valid.length} Termine importiert, ${invalid.length} ungültige übersprungen: ` +
-                    invalid.map((e) => e.title || '(ohne Titel)').join(', ')
-                  );
-                }
-              }}
+              onCancel={() => setIcsReport(null)}
+              onConfirm={onImportEvents}
             />
           </>
         )}

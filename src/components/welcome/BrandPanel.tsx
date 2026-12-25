@@ -1,5 +1,7 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useCommittedInput } from '@/hooks/useCommittedInput';
+import { normalizeBaseUrl } from '@/lib/wp-sync-config';
 import { Logo } from '@/components/ui/logo';
 
 interface Props {
@@ -7,6 +9,7 @@ interface Props {
   userName: string | null;
   groups: string[];
   baseUrl: string;
+  /** Called when the address is complete, not while typing. */
   onBaseUrlChange(url: string): void;
   onLogin(): void;
   onLogout(): void;
@@ -17,6 +20,7 @@ function initials(name: string): string {
 }
 
 export function BrandPanel({ authed, userName, groups, baseUrl, onBaseUrlChange, onLogin, onLogout }: Props) {
+  const address = useCommittedInput(baseUrl, normalizeBaseUrl, onBaseUrlChange);
   return (
     <div className="flex flex-col gap-6 border-b border-[var(--cl-line)] bg-[var(--cl-bg)] p-7 md:border-b-0 md:border-r">
       <div>
@@ -54,12 +58,11 @@ export function BrandPanel({ authed, userName, groups, baseUrl, onBaseUrlChange,
             </label>
             <Input
               id="wp-base-url"
-              value={baseUrl}
               placeholder="Adresse Ihrer Schule (https://…)"
-              onChange={(e) => onBaseUrlChange(e.target.value)}
+              {...address.inputProps}
               className="h-11 bg-[var(--cl-surface)] lg:h-9"
             />
-            <Button onClick={onLogin} disabled={!baseUrl} className="h-11 w-full font-semibold lg:h-9">
+            <Button onClick={() => { address.commit(); onLogin(); }} disabled={!address.draft.trim()} className="h-11 w-full font-semibold lg:h-9">
               Mit IServ anmelden
             </Button>
           </div>

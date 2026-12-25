@@ -1,4 +1,4 @@
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { useUiStore } from '@/stores/ui';
 import { usePlannerStore } from '@/stores/planner';
@@ -33,6 +33,9 @@ export function PrintDialog() {
     <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent className="max-w-sm">
         <DialogTitle>Als PDF drucken</DialogTitle>
+        <DialogDescription className="mt-1 text-[13px]">
+          Termine außerhalb des Schuljahres erscheinen nur beim Umfang „Ganzes Schuljahr“.
+        </DialogDescription>
         <div className="mt-4 space-y-5">
           <div className="space-y-2">
             <p className="text-[12px] font-semibold text-[var(--color-ink-500)]">Umfang</p>

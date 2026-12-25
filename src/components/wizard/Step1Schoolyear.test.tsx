@@ -64,4 +64,26 @@ describe('Step1Schoolyear', () => {
     await userEvent.click(screen.getByRole('button', { name: /Weiter/i }));
     await waitFor(() => expect(onNext).toHaveBeenCalled());
   });
+
+  it.each([
+    [{ label: ' ' }, /Bezeichnung für das Schuljahr/],
+    [{ firstSchoolDay: '0026-08-24' }, /Erster Schultag: Bitte ein Jahr zwischen 2000 und 2100/],
+    [{ lastSchoolDay: '2029-07-16' }, /höchstens zwei Jahre/],
+    [{ holidays: [{ id: 'h', label: '', start: '2026-10-12', end: '2026-10-24', type: 'ferien' as const }] }, /Jede Ferienzeile braucht eine Bezeichnung/]
+  ])('rejects %o', async (patch, message) => {
+    const onNext = vi.fn();
+    render(
+      <Step1Schoolyear
+        initial={{
+          label: '2026/27', name: 'X', firstSchoolDay: '2026-08-24', firstTeachingDay: '2026-08-31',
+          lastSchoolDay: '2027-07-16', holidays: [], ...patch
+        }}
+        onCancel={() => {}}
+        onNext={onNext}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: /Weiter/i }));
+    expect(screen.getByRole('alert')).toHaveTextContent(message);
+    expect(onNext).not.toHaveBeenCalled();
+  });
 });

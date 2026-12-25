@@ -1,5 +1,9 @@
 import { z } from 'zod';
 import { parseISO, startOfWeek, addDays, isWithinInterval, format } from 'date-fns';
+import { MAX_SCHOOLYEAR_WEEKS } from './plan-validation';
+
+// Zod would otherwise try to compile validators, which the Content Security Policy refuses and reports.
+z.config({ jitless: true });
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD required');
 const isoTime = z.string().regex(/^\d{2}:\d{2}$/, 'HH:mm required');
@@ -53,7 +57,7 @@ export const PlanEventSchema = z
     path: ['startTime']
   })
   .refine((e) => e.end >= e.start, {
-    message: 'Endedatum muss >= Startdatum sein',
+    message: 'Enddatum muss >= Startdatum sein',
     path: ['end']
   });
 
@@ -107,7 +111,7 @@ function legacyWeekStart(
   let index = 0;
   let cursor = start;
   let isFirstWeek = true;
-  while (cursor <= last) {
+  for (let week = 0; week < MAX_SCHOOLYEAR_WEEKS && cursor <= last; week++) {
     let holidayDays = 0;
     for (let day = 0; day < 5; day++) {
       const current = addDays(cursor, day);
@@ -141,7 +145,7 @@ function buildAnnotationRemap(
   let newIdx = 0;
   let cursor = start;
   let isFirstWeek = true;
-  while (cursor <= last) {
+  for (let week = 0; week < MAX_SCHOOLYEAR_WEEKS && cursor <= last; week++) {
     let hdays = 0;
     for (let i = 0; i < 5; i++) {
       const day = addDays(cursor, i);

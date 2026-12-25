@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CheckCircle2, ChevronDown, Loader2, AlertTriangle, Pencil, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, CircleHelp, Loader2, AlertTriangle, Pencil, X } from 'lucide-react';
 import { usePlannerStore } from '@/stores/planner';
 import { useConflicts } from '@/hooks/useConflicts';
 import { EditorOverflowMenu } from './EditorOverflowMenu';
@@ -8,7 +8,11 @@ import { StatusBar } from './StatusBar';
 import { useAuthStore } from '@/stores/auth';
 import { useWpSyncStore } from '@/stores/wpSync';
 import { usePresence, relativeTime } from '@/hooks/usePresence';
+import { useUiStore } from '@/stores/ui';
+import { logoutFromWp } from '@/stores/wp-session';
+import { pullFromWp } from '@/components/sync/pull-from-wp';
 import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/ui/logo';
 
 interface Props {
@@ -17,7 +21,6 @@ interface Props {
 
 export function EditorHeader({ onSwitchPlan }: Props) {
   const doc = usePlannerStore((s) => s.doc);
-  const setDoc = usePlannerStore((s) => s.setDoc);
   const updateMeta = usePlannerStore((s) => s.updateMeta);
   const presence = usePresence(doc?.schoolyear.id);
   const savingState = usePlannerStore((s) => s.savingState);
@@ -26,26 +29,12 @@ export function EditorHeader({ onSwitchPlan }: Props) {
   const hasError = conflicts.some((c) => c.severity === 'error');
   const authStatus = useAuthStore((s) => s.status);
   const authClaims = useAuthStore((s) => s.claims);
-  const authToken = useAuthStore((s) => s.token);
-  const authLogout = useAuthStore((s) => s.logout);
-  const wpBaseUrl = useWpSyncStore((s) => s.config.baseUrl);
   const wpLinks = useWpSyncStore((s) => s.config.links);
-  const wpPull = useWpSyncStore((s) => s.pull);
+  const openHelp = useUiStore((s) => s.openHelp);
   const [pulling, setPulling] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
-
-  function handleLogout() {
-    const currentToken = authToken;
-    authLogout();
-    if (wpBaseUrl && currentToken) {
-      fetch(`${wpBaseUrl.replace(/\/+$/, '')}/wp-json/curriculr/v1/auth/logout`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${currentToken}` },
-      }).catch(() => {});
-    }
-  }
 
   if (!doc) return null;
 
@@ -58,10 +47,7 @@ export function EditorHeader({ onSwitchPlan }: Props) {
 
   function commitRename() {
     const trimmed = nameDraft.trim();
-    if (trimmed && trimmed !== doc!.meta.name) {
-      updateMeta({ name: trimmed });
-      toast.success('Plan umbenannt');
-    }
+    if (trimmed && trimmed !== doc!.meta.name && updateMeta({ name: trimmed })) toast.success('Plan umbenannt');
     setRenaming(false);
   }
 
@@ -85,10 +71,8 @@ export function EditorHeader({ onSwitchPlan }: Props) {
 
   async function handlePullUpdate() {
     setPulling(true);
-    const result = await wpPull(doc!.schoolyear.id, setDoc);
+    await pullFromWp(doc!.schoolyear.id, presence);
     setPulling(false);
-    if (result === 'pulled') toast.success('Aktueller Stand von WordPress geladen.');
-    else if (result === 'error') toast.error(useWpSyncStore.getState().message || 'Laden fehlgeschlagen.');
   }
 
   return (
@@ -137,6 +121,8 @@ export function EditorHeader({ onSwitchPlan }: Props) {
           {conflicts.length > 0 && (
             <button
               onClick={() => setPanelOpen((v) => !v)}
+              aria-expanded={panelOpen}
+              aria-controls="conflict-panel"
               className="flex min-h-11 items-center gap-1.5 rounded-[var(--radius-input)] border px-3 text-[13px] font-semibold lg:min-h-9"
               style={{
                 background: hasError ? 'var(--cl-danger-bg)' : 'var(--cl-warning-bg)',
@@ -152,7 +138,7 @@ export function EditorHeader({ onSwitchPlan }: Props) {
             <div className="flex items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--cl-bg)] pl-3 text-[13px]">
               <span>{authClaims.name}</span>
               <button
-                onClick={handleLogout}
+                onClick={logoutFromWp}
                 aria-label="Abmelden"
                 title="Abmelden"
                 className="flex size-11 items-center justify-center rounded-full text-[var(--cl-ink-500)] hover:text-[var(--cl-ink-900)] lg:size-9"
@@ -161,7 +147,12 @@ export function EditorHeader({ onSwitchPlan }: Props) {
               </button>
             </div>
           )}
-          <EditorOverflowMenu />
+          <div className="flex items-center">
+            <Button variant="ghost" size="icon" className="size-11 lg:size-9" onClick={openHelp} aria-label="Hilfe" title="Hilfe">
+              <CircleHelp className="h-4 w-4" aria-hidden="true" />
+            </Button>
+            <EditorOverflowMenu />
+          </div>
         </div>
       </div>
       {hasServerUpdate && (

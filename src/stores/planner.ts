@@ -1,103 +1,135 @@
 import { create } from 'zustand';
+import { toast } from 'sonner';
+import type { z } from 'zod';
 import { storage } from '@/lib/storage';
+import { downloadJson } from '@/lib/download';
+import { describePath } from '@/lib/plan-validation';
+import { CategorySchema, EventTemplateSchema, PlanEventSchema, PlannerDocumentSchema, SchoolyearSchema } from '@/lib/schemas';
 import { useHistoryStore } from './history';
+import { findClash, isDirty, markInSync, markUnsaved, scheduleSave, writeDoc, type SaveProblem } from './planner-save';
 import type { PlannerDocument, PlanEvent, Category, EventTemplate, WeekAnnotation, UUID, ISODate } from '@/types';
+import { uid } from '@/lib/empty-doc';
 import { annotationsForWeek, mondayOfWeek } from '@/lib/annotations';
 
-const DEFAULT_CATEGORIES: Omit<Category, 'id'>[] = [
-  { label: 'Konferenz', color: '#0058A0', slug: 'konferenz', keywords: ['konferenz', 'fk'] },
-  { label: 'Elternabend', color: '#2F9E8F', slug: 'elternabend', keywords: ['elternabend', 'eltern'] },
-  { label: 'Wandertag', color: '#D9A23B', slug: 'wandertag', keywords: ['wandertag', 'ausflug'] },
-  { label: 'Prüfung', color: '#D46A6A', slug: 'pruefung', keywords: ['prüfung', 'klausur', 'abitur'] },
-  { label: 'Sonderveranstaltung', color: '#8C7B4F', slug: 'sonder', keywords: ['fest', 'feier'] },
-  { label: 'Schließtag', color: '#647488', slug: 'schliesstag', keywords: ['schließ', 'frei'] },
-  { label: 'Sondertag', color: '#D98B5F', slug: 'sondertag', keywords: [] }
-];
-
-const DEFAULT_GROUPS = ['Kollegium', 'Eltern', 'Klassen 5-7', 'Klassen 8-10', 'Sek I', 'Sek II'];
-
-function uid(): string {
-  return crypto.randomUUID();
-}
-
-export function createEmptyDoc(
-  name: string,
-  label: string,
-  firstSchoolDay: string,
-  firstTeachingDay: string,
-  lastSchoolDay: string
-): PlannerDocument {
-  const now = new Date().toISOString();
-  return {
-    version: 6,
-    schoolyear: {
-      id: uid(),
-      label,
-      firstSchoolDay,
-      firstTeachingDay,
-      lastSchoolDay,
-      holidays: [],
-      quarterBoundaries: [],
-      createdAt: now,
-      updatedAt: now
-    },
-    categories: DEFAULT_CATEGORIES.map((c) => ({ ...c, id: uid() })),
-    events: [],
-    annotations: [],
-    availableGroups: [...DEFAULT_GROUPS],
-    ignoredConflicts: [],
-    templates: [],
-    meta: { name, lastSaved: now }
-  };
-}
+export { createEmptyDoc } from '@/lib/empty-doc';
 
 type SavingState = 'idle' | 'saving' | 'saved' | 'error';
 
 interface PlannerState {
   doc: PlannerDocument | null;
   savingState: SavingState;
+  /** Why the plan is not saved. Stays until a save succeeds or another state is loaded. */
+  saveProblem: SaveProblem | null;
+  /** Goes up whenever setDoc replaces the plan; forms that work on a copy start over then. */
+  loadCount: number;
 
   setDoc(doc: PlannerDocument | null): void;
   loadDoc(id: UUID): Promise<void>;
   saveDoc(): Promise<void>;
+  /** Keep this tab's state although another tab changed or deleted the stored plan. */
+  overwriteStored(): void;
+  reportProblem(problem: SaveProblem): void;
 
-  addEvent(e: PlanEvent): void;
-  addEvents(list: PlanEvent[]): void;
-  updateEvent(id: UUID, patch: Partial<PlanEvent>): void;
+  // Mutators returning boolean yield false if the change was refused; the user has been told.
+  addEvent(e: PlanEvent): boolean;
+  addEvents(list: PlanEvent[]): boolean;
+  updateEvent(id: UUID, patch: Partial<PlanEvent>): boolean;
   deleteEvent(id: UUID): void;
+  /** Puts a deleted event back, in the replacement category if its own is gone. */
+  restoreEvent(e: PlanEvent): boolean;
 
   addAnnotation(weekStart: ISODate, text: string): UUID;
   updateAnnotation(id: UUID, patch: Pick<WeekAnnotation, 'text'>): void;
   deleteAnnotation(id: UUID): void;
+  /** Puts a deleted note back under its old id, at `index` within its week. */
+  restoreAnnotation(note: WeekAnnotation, index: number): void;
   moveAnnotation(id: UUID, weekStart: ISODate, beforeId?: UUID): void;
   reorderAnnotations(weekStart: ISODate, annotationIds: UUID[]): void;
 
-  updateSchoolyear(patch: Partial<PlannerDocument['schoolyear']>): void;
-  updateCategories(cats: Category[]): void;
+  updateSchoolyear(patch: Partial<PlannerDocument['schoolyear']>): boolean;
+  updateCategories(cats: Category[]): boolean;
   updateGroups(groups: string[]): void;
   reassignCategory(fromId: UUID, toId: UUID): void;
-  updateMeta(patch: Partial<PlannerDocument['meta']>): void;
+  updateMeta(patch: Partial<PlannerDocument['meta']>): boolean;
 
   ignoreConflict(key: string): void;
   unignoreConflict(key: string): void;
 
-  addTemplate(t: EventTemplate): void;
-  updateTemplate(id: UUID, patch: Partial<EventTemplate>): void;
+  addTemplate(t: EventTemplate): boolean;
+  updateTemplate(id: UUID, patch: Partial<EventTemplate>): boolean;
   deleteTemplate(id: UUID): void;
-  createEventFromTemplate(templateId: UUID, date: ISODate): UUID | null;
 
   undo(): void;
   redo(): void;
 }
 
-let saveTimer: ReturnType<typeof setTimeout> | null = null;
 let lastAnnotationId: string | null = null;
+/** Deleted category → its replacement, so undo can place old events in existing categories. */
+let replacedCategories = new Map<UUID, UUID>();
 
 function debouncedSave(get: () => PlannerState) {
-  if (saveTimer) clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    await get().saveDoc();
-  }, 300);
+  scheduleSave(() => void get().saveDoc());
+  if (!get().saveProblem) usePlannerStore.setState({ savingState: 'saving' });
+}
+
+/** True while the open plan has changes that are not in browser storage yet. */
+export function hasUnsavedChanges(): boolean {
+  return isDirty();
+}
+
+/** Writes pending changes right away. Returns false if they are still unsaved afterwards. */
+export function flushPendingSave(): boolean {
+  if (isDirty()) void usePlannerStore.getState().saveDoc();
+  return !isDirty();
+}
+
+/**
+ * True if replacing plan `docId` (e.g. by a server state) would lose something: changes that
+ * cannot be stored, an unresolved save problem or a state from another tab. Tries to save
+ * pending changes first, which gives the open plan a new `meta.lastSaved`.
+ */
+export function hasUnsafeLocalState(docId: UUID): boolean {
+  const { doc } = usePlannerStore.getState();
+  if (doc?.schoolyear.id !== docId) return false;
+  return !flushPendingSave() || usePlannerStore.getState().saveProblem !== null || findClash(docId) !== null;
+}
+
+/**
+ * Second line of defence behind the forms: one invalid part would block saving the whole
+ * plan. Checks only the changed part.
+ */
+function accept(schema: z.ZodType, part: unknown, where: PropertyKey): boolean {
+  const result = schema.safeParse(part);
+  if (result.success) return true;
+  const path = result.error.issues[0].path.filter((key) => typeof key !== 'number');
+  toast.error(`Änderung nicht übernommen: ${describePath([where, ...path])} fehlt oder ist ungültig.`);
+  return false;
+}
+
+/** The category itself or, if it was deleted, the one that replaced it. */
+function resolveCategory(doc: PlannerDocument, categoryId: UUID): UUID {
+  const existing = new Set(doc.categories.map((c) => c.id));
+  let id = categoryId;
+  const seen = new Set<UUID>();
+  while (!existing.has(id) && !seen.has(id)) {
+    seen.add(id);
+    id = replacedCategories.get(id) ?? id;
+  }
+  return existing.has(id) ? id : doc.categories[0]?.id ?? categoryId;
+}
+
+function withExistingCategory(doc: PlannerDocument, event: PlanEvent): PlanEvent {
+  const categoryId = resolveCategory(doc, event.categoryId);
+  return categoryId === event.categoryId ? event : { ...event, categoryId };
+}
+
+/** Undo and redo restore events and notes; settings changed in between stay as they are. */
+function restoreContent(doc: PlannerDocument, target: PlannerDocument): PlannerDocument {
+  return {
+    ...doc,
+    events: target.events.map((e) => withExistingCategory(doc, e)),
+    annotations: target.annotations
+  };
 }
 
 function snapshot(get: () => PlannerState) {
@@ -108,62 +140,85 @@ function snapshot(get: () => PlannerState) {
 export const usePlannerStore = create<PlannerState>((set, get) => ({
   doc: null,
   savingState: 'idle',
+  saveProblem: null,
+  loadCount: 0,
 
+  /** `doc` must be the state storage holds: loaded from it or just written to it. */
   setDoc(doc) {
-    set({ doc });
+    const previous = get().doc;
+    // Another plan takes over: save the old one first, under its own id.
+    if (previous && previous.schoolyear.id !== doc?.schoolyear.id && isDirty()) {
+      if (!writeDoc(previous).ok) {
+        toast.error(`Die letzten Änderungen am Plan „${previous.meta.name}“ konnten nicht gespeichert werden.`, {
+          duration: Infinity,
+          action: { label: 'JSON-Backup herunterladen', onClick: () => downloadJson(previous) }
+        });
+      }
+    }
+    markInSync(doc);
+    set({ doc, savingState: 'idle', saveProblem: null, loadCount: get().loadCount + 1 });
     useHistoryStore.getState().reset();
     lastAnnotationId = null;
+    replacedCategories = new Map();
   },
 
   async loadDoc(id) {
+    // Reloading the open plan must not drop changes that could not be stored.
+    if (!flushPendingSave() && get().doc?.schoolyear.id === id) return;
     const doc = await storage.loadDoc(id);
-    set({ doc });
+    get().setDoc(doc);
     await storage.setActiveDoc(id);
   },
 
+  // Finishes synchronously; async only for its callers.
   async saveDoc() {
     const doc = get().doc;
     if (!doc) return;
-    set({ savingState: 'saving' });
-    try {
-      const stamped = { ...doc, meta: { ...doc.meta, lastSaved: new Date().toISOString() } };
-      await storage.saveDoc(stamped);
-      set({ doc: stamped, savingState: 'saved' });
-    } catch {
-      set({ savingState: 'error' });
-    }
+    const result = writeDoc(doc);
+    if (result.ok) set({ doc: result.doc, savingState: 'saved', saveProblem: null });
+    else get().reportProblem(result.problem);
+  },
+
+  overwriteStored() {
+    const doc = get().doc;
+    if (!doc) return;
+    const result = writeDoc(doc, true);
+    void storage.setActiveDoc(doc.schoolyear.id);
+    if (result.ok) set({ doc: result.doc, savingState: 'saved', saveProblem: null });
+    else get().reportProblem(result.problem);
+  },
+
+  reportProblem(saveProblem) {
+    if (saveProblem.kind === 'deleted-elsewhere') markUnsaved();
+    set({ savingState: 'error', saveProblem });
   },
 
   addEvent(e) {
-    const doc = get().doc;
-    if (!doc) return;
-    snapshot(get);
-    lastAnnotationId = null;
-    set({ doc: { ...doc, events: [...doc.events, e] } });
-    debouncedSave(get);
+    return get().addEvents([e]);
   },
 
   addEvents(list) {
     const doc = get().doc;
-    if (!doc || list.length === 0) return;
+    if (!doc || list.length === 0) return false;
+    if (!list.every((e) => accept(PlanEventSchema, e, 'events'))) return false;
     snapshot(get);
     lastAnnotationId = null;
     set({ doc: { ...doc, events: [...doc.events, ...list] } });
     debouncedSave(get);
+    return true;
   },
 
   updateEvent(id, patch) {
     const doc = get().doc;
-    if (!doc) return;
+    const current = doc?.events.find((e) => e.id === id);
+    if (!doc || !current) return false;
+    const next = { ...current, ...patch };
+    if (!accept(PlanEventSchema, next, 'events')) return false;
     snapshot(get);
     lastAnnotationId = null;
-    set({
-      doc: {
-        ...doc,
-        events: doc.events.map((e) => (e.id === id ? { ...e, ...patch } : e))
-      }
-    });
+    set({ doc: { ...doc, events: doc.events.map((e) => (e.id === id ? next : e)) } });
     debouncedSave(get);
+    return true;
   },
 
   deleteEvent(id) {
@@ -173,6 +228,11 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     lastAnnotationId = null;
     set({ doc: { ...doc, events: doc.events.filter((e) => e.id !== id) } });
     debouncedSave(get);
+  },
+
+  restoreEvent(e) {
+    const doc = get().doc;
+    return doc !== null && get().addEvent(withExistingCategory(doc, e));
   },
 
   addAnnotation(weekStart, text) {
@@ -228,6 +288,18 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
         ? { ...item, order: ranks.get(item.id) ?? item.order }
         : item
     ) } });
+    debouncedSave(get);
+  },
+
+  restoreAnnotation(note, index) {
+    const doc = get().doc;
+    if (!doc || doc.annotations.some((item) => item.id === note.id)) return;
+    snapshot(get);
+    lastAnnotationId = null;
+    const week = annotationsForWeek(doc.annotations, note.weekStart);
+    week.splice(index, 0, note);
+    const others = doc.annotations.filter((item) => item.weekStart !== note.weekStart);
+    set({ doc: { ...doc, annotations: [...others, ...week.map((item, order) => ({ ...item, order }))] } });
     debouncedSave(get);
   },
 
@@ -293,21 +365,20 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   updateSchoolyear(patch) {
     const doc = get().doc;
-    if (!doc) return;
-    set({
-      doc: {
-        ...doc,
-        schoolyear: { ...doc.schoolyear, ...patch, updatedAt: new Date().toISOString() }
-      }
-    });
+    if (!doc) return false;
+    const schoolyear = { ...doc.schoolyear, ...patch, updatedAt: new Date().toISOString() };
+    if (!accept(SchoolyearSchema, schoolyear, 'schoolyear')) return false;
+    set({ doc: { ...doc, schoolyear } });
     debouncedSave(get);
+    return true;
   },
 
   updateCategories(categories) {
     const doc = get().doc;
-    if (!doc) return;
+    if (!doc || !accept(CategorySchema.array(), categories, 'categories')) return false;
     set({ doc: { ...doc, categories } });
     debouncedSave(get);
+    return true;
   },
 
   updateGroups(availableGroups) {
@@ -320,6 +391,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
   reassignCategory(fromId, toId) {
     const doc = get().doc;
     if (!doc || fromId === toId) return;
+    replacedCategories.set(fromId, toId);
     set({
       doc: {
         ...doc,
@@ -336,9 +408,12 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   updateMeta(patch) {
     const doc = get().doc;
-    if (!doc) return;
-    set({ doc: { ...doc, meta: { ...doc.meta, ...patch } } });
+    if (!doc) return false;
+    const meta = { ...doc.meta, ...patch };
+    if (!accept(PlannerDocumentSchema.shape.meta, meta, 'meta')) return false;
+    set({ doc: { ...doc, meta } });
     debouncedSave(get);
+    return true;
   },
 
   ignoreConflict(key) {
@@ -357,16 +432,21 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
 
   addTemplate(t) {
     const doc = get().doc;
-    if (!doc) return;
+    if (!doc || !accept(EventTemplateSchema, t, 'templates')) return false;
     set({ doc: { ...doc, templates: [...doc.templates, t] } });
     debouncedSave(get);
+    return true;
   },
 
   updateTemplate(id, patch) {
     const doc = get().doc;
-    if (!doc) return;
-    set({ doc: { ...doc, templates: doc.templates.map((t) => (t.id === id ? { ...t, ...patch } : t)) } });
+    const current = doc?.templates.find((t) => t.id === id);
+    if (!doc || !current) return false;
+    const next = { ...current, ...patch };
+    if (!accept(EventTemplateSchema, next, 'templates')) return false;
+    set({ doc: { ...doc, templates: doc.templates.map((t) => (t.id === id ? next : t)) } });
     debouncedSave(get);
+    return true;
   },
 
   deleteTemplate(id) {
@@ -376,38 +456,12 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     debouncedSave(get);
   },
 
-  createEventFromTemplate(templateId, date) {
-    const doc = get().doc;
-    if (!doc) return null;
-    const t = doc.templates.find((x) => x.id === templateId);
-    if (!t) return null;
-    const id = crypto.randomUUID();
-    const event: PlanEvent = {
-      id,
-      title: t.defaultTitle ?? t.name,
-      start: date,
-      end: date,
-      allDay: t.allDay,
-      startTime: t.allDay ? undefined : t.startTime,
-      endTime: t.allDay ? undefined : t.endTime,
-      categoryId: t.categoryId,
-      notes: undefined,
-      location: undefined,
-      groups: [...t.defaultGroups]
-    };
-    snapshot(get);
-    lastAnnotationId = null;
-    set({ doc: { ...doc, events: [...doc.events, event] } });
-    debouncedSave(get);
-    return id;
-  },
-
   undo() {
     const doc = get().doc;
     if (!doc) return;
     const prev = useHistoryStore.getState().undo(doc);
     if (prev) {
-      set({ doc: prev });
+      set({ doc: restoreContent(doc, prev) });
       lastAnnotationId = null;
       debouncedSave(get);
     }
@@ -418,7 +472,7 @@ export const usePlannerStore = create<PlannerState>((set, get) => ({
     if (!doc) return;
     const next = useHistoryStore.getState().redo(doc);
     if (next) {
-      set({ doc: next });
+      set({ doc: restoreContent(doc, next) });
       lastAnnotationId = null;
       debouncedSave(get);
     }

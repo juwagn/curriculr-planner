@@ -1,7 +1,10 @@
 import type { UUID } from '@/types';
 import type { WpStage } from './wp-stage';
+import { isSameServer, normalizeBaseUrl, ownUrl } from './wp-address';
 
-const KEY = 'curriculr-planner:wp-sync';
+export { isSameServer, normalizeBaseUrl };
+
+export const WP_CONFIG_KEY = 'curriculr-planner:wp-sync';
 
 const VALID_STAGES = new Set<string>(['entwurf', 'genehmigt', 'oeffentlich']);
 
@@ -10,15 +13,6 @@ export interface WpCalendarGroup {
   group: string | null;
   label: string;
   feedUrl: string | null;
-}
-
-/**
- * @deprecated Use WpCalendarGroup instead.
- * Kept for backward-compat until WordpressTab is updated in Task 6.
- */
-export interface CalendarMapping {
-  group: string | null;
-  profileId: string;
 }
 
 export interface WpPlanLink {
@@ -35,14 +29,6 @@ export interface WpPlanLink {
   lastPushedAt?: string;
   /** meta.lastSaved of the doc at the last successful push/pull; differs → local unsent changes. */
   syncedLastSaved?: string;
-  /**
-   * @deprecated Remove after WordpressTab is updated in Task 6.
-   */
-  wpProfileId?: string;
-  /**
-   * @deprecated Remove after WordpressTab is updated in Task 6.
-   */
-  calendarMappings?: CalendarMapping[];
 }
 
 export interface WpSyncConfig {
@@ -54,6 +40,25 @@ export interface WpSyncConfig {
 export const EMPTY_CONFIG: WpSyncConfig = {
   enabled: false, baseUrl: '', links: {},
 };
+
+export function normalizeSjKey(key: string): string {
+  return key.trim().toLowerCase();
+}
+
+/**
+ * Version, stage and feed addresses describe one place on WordPress. A link that points to another
+ * place must not keep them: a version that matches by chance would overwrite someone else's plan.
+ */
+export function resetMovedLinks(before: WpSyncConfig, after: WpSyncConfig): WpSyncConfig {
+  const sameServer = isSameServer(before.baseUrl, after.baseUrl);
+  const links = Object.entries(after.links).map(([id, link]): [UUID, WpPlanLink] => {
+    const old = before.links[id];
+    if (!old || (sameServer && normalizeSjKey(old.schoolyearKey) === normalizeSjKey(link.schoolyearKey))) return [id, link];
+    const { schoolyearKey, schoolyearLabel, calendarGroups } = link;
+    return [id, { schoolyearKey, schoolyearLabel, stage: 'entwurf', knownVersion: 0, ...(calendarGroups ? { calendarGroups } : {}) }];
+  });
+  return { ...after, links: Object.fromEntries(links) };
+}
 
 /**
  * Deterministic WP schoolyear key from the schoolyear label, e.g.
@@ -77,7 +82,8 @@ function parseCalendarGroups(raw: unknown): string[] | undefined {
   return groups.length > 0 ? groups : undefined;
 }
 
-function parseProvisionedCalendars(raw: unknown): WpCalendarGroup[] | undefined {
+/** Links to other hosts are dropped: they are shown to be passed on. */
+export function parseProvisionedCalendars(raw: unknown, baseUrl: string): WpCalendarGroup[] | undefined {
   if (!Array.isArray(raw)) return undefined;
   const cals = raw
     .filter((c): c is Record<string, unknown> => c !== null && typeof c === 'object')
@@ -85,36 +91,20 @@ function parseProvisionedCalendars(raw: unknown): WpCalendarGroup[] | undefined 
       const label = typeof c.label === 'string' ? c.label : '';
       if (!label) return null;
       const group = typeof c.group === 'string' ? c.group : null;
-      const feedUrl = typeof c.feedUrl === 'string' ? c.feedUrl : null;
+      const feedUrl = ownUrl(c.feedUrl, baseUrl) ?? null;
       return { group, label, feedUrl };
     })
     .filter((c): c is WpCalendarGroup => c !== null);
   return cals.length > 0 ? cals : undefined;
 }
 
-function parseCalendarMappings(raw: unknown): CalendarMapping[] | undefined {
-  if (!Array.isArray(raw)) return undefined;
-  const parsed = raw
-    .filter((m): m is Record<string, unknown> => m !== null && typeof m === 'object')
-    .map((m): CalendarMapping | null => {
-      const pid = typeof m.profileId === 'string' ? m.profileId : '';
-      if (!pid) return null;
-      const group = typeof m.group === 'string' ? m.group : null;
-      return { profileId: pid, group };
-    })
-    .filter((m): m is CalendarMapping => m !== null);
-  return parsed.length > 0 ? parsed : undefined;
-}
-
-function parseLink(v: unknown): WpPlanLink | null {
+function parseLink(v: unknown, baseUrl: string): WpPlanLink | null {
   if (!v || typeof v !== 'object') return null;
   const l = v as Record<string, unknown>;
   const stage = typeof l.stage === 'string' && VALID_STAGES.has(l.stage) ? (l.stage as WpStage) : 'entwurf';
-  const feedUrl = typeof l.feedUrl === 'string' && /^https:\/\//i.test(l.feedUrl) ? l.feedUrl : undefined;
+  const feedUrl = ownUrl(l.feedUrl, baseUrl);
   const calendarGroups = parseCalendarGroups(l.calendarGroups);
-  const provisionedCalendars = parseProvisionedCalendars(l.provisionedCalendars);
-  const calendarMappings = parseCalendarMappings(l.calendarMappings);
-  const wpProfileId = typeof l.wpProfileId === 'string' ? l.wpProfileId : undefined;
+  const provisionedCalendars = parseProvisionedCalendars(l.provisionedCalendars, baseUrl);
   const lastPushedAt = typeof l.lastPushedAt === 'string' ? l.lastPushedAt : undefined;
   const syncedLastSaved = typeof l.syncedLastSaved === 'string' ? l.syncedLastSaved : undefined;
   return {
@@ -127,28 +117,27 @@ function parseLink(v: unknown): WpPlanLink | null {
     ...(provisionedCalendars ? { provisionedCalendars } : {}),
     ...(lastPushedAt         ? { lastPushedAt }         : {}),
     ...(syncedLastSaved      ? { syncedLastSaved }      : {}),
-    ...(calendarMappings     ? { calendarMappings }     : {}),
-    ...(wpProfileId          ? { wpProfileId }          : {}),
   };
 }
 
 export function loadWpConfig(): WpSyncConfig {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(WP_CONFIG_KEY);
     if (!raw) return structuredClone(EMPTY_CONFIG);
     const p = JSON.parse(raw);
     const rawLinks = p.links && typeof p.links === 'object' ? p.links : {};
+    const baseUrl = typeof p.baseUrl === 'string' ? p.baseUrl : '';
     const links: Record<UUID, WpPlanLink> = {};
     for (const [k, v] of Object.entries(rawLinks)) {
-      const parsed = parseLink(v);
+      const parsed = parseLink(v, baseUrl);
       if (parsed) links[k as UUID] = parsed;
     }
-    return { enabled: !!p.enabled, baseUrl: typeof p.baseUrl === 'string' ? p.baseUrl : '', links };
+    return { enabled: !!p.enabled, baseUrl, links };
   } catch {
     return structuredClone(EMPTY_CONFIG);
   }
 }
 
 export function saveWpConfig(cfg: WpSyncConfig): void {
-  localStorage.setItem(KEY, JSON.stringify(cfg));
+  localStorage.setItem(WP_CONFIG_KEY, JSON.stringify(cfg));
 }

@@ -79,4 +79,14 @@ describe('detectConflicts', () => {
     const b = detectConflicts(d).map((x) => x.key).sort();
     expect(a).toEqual(b);
   });
+
+  it('stays fast and does not throw for extreme or impossible dates', () => {
+    const evs = [
+      ev({ id: 'e1', start: '0026-09-01', end: '2025-09-01' }),
+      ev({ id: 'e2', start: '2025-13-45', end: '2025-13-45' })
+    ];
+    const started = performance.now();
+    expect(detectConflicts(baseDoc(evs)).some((c) => c.type === 'outside-schoolyear')).toBe(true);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
 });

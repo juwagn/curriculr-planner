@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addDays, format, parseISO } from 'date-fns';
 import { usePlannerStore } from '@/stores/planner';
 import { useUiStore } from '@/stores/ui';
 import { computeWeekRows, getQuarterForDate, type WeekRow } from '@/lib/schoolweeks';
+import { groupEventsByDay } from '@/lib/event-days';
 import { useConflicts, conflictsByEvent } from '@/hooks/useConflicts';
-import type { Category, PlanEvent } from '@/types';
+import type { Category } from '@/types';
 
 export function dayIso(mondayIso: string, dayIdx: number): string {
   return format(addDays(parseISO(mondayIso), dayIdx), 'yyyy-MM-dd');
@@ -35,21 +36,8 @@ export function useWeekData() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: re-memo only when categories change
   }, [doc?.categories]);
 
-  const eventsByDate = useMemo(() => {
-    const m = new Map<string, PlanEvent[]>();
-    if (!doc) return m;
-    for (const ev of doc.events) {
-      const span = Math.max(0, differenceInCalendarDays(parseISO(ev.end), parseISO(ev.start)));
-      for (let i = 0; i <= span; i++) {
-        const iso = format(addDays(parseISO(ev.start), i), 'yyyy-MM-dd');
-        const arr = m.get(iso) ?? [];
-        arr.push(ev);
-        m.set(iso, arr);
-      }
-    }
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional: re-memo only when events change
-  }, [doc?.events]);
+  const events = doc?.events;
+  const eventsByDate = useMemo(() => groupEventsByDay(events ?? []), [events]);
 
   const conflicts = useConflicts();
   const conflictMap = useMemo(() => conflictsByEvent(conflicts), [conflicts]);

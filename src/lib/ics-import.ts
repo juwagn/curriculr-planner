@@ -1,122 +1,26 @@
 import { addDays, differenceInCalendarDays, format, parseISO } from 'date-fns';
 import type { Category, PlanEvent, Schoolyear, UUID } from '@/types';
 import { PlanEventSchema } from './schemas';
+import type { ParsedEvent } from './ics-parse';
 
-export interface ParsedEvent {
-  uid: string;
-  summary: string;
-  start: string;        // YYYY-MM-DD
-  end: string;          // YYYY-MM-DD (inclusive)
-  allDay: boolean;
-  startTime?: string;   // HH:mm
-  endTime?: string;
-  location?: string;
-  description?: string;
-  categories: string[];
-}
-
-function unfold(text: string): string[] {
-  const rawLines = text.replace(/\r\n/g, '\n').split('\n');
-  const lines: string[] = [];
-  for (const line of rawLines) {
-    if ((line.startsWith(' ') || line.startsWith('\t')) && lines.length > 0) {
-      lines[lines.length - 1] += line.slice(1);
-    } else {
-      lines.push(line);
-    }
-  }
-  return lines;
-}
-
-function unescape(s: string): string {
-  return s.replace(/\\n/g, '\n').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
-}
-
-function parseLine(line: string): { name: string; params: string; value: string } | null {
-  const colon = line.indexOf(':');
-  if (colon === -1) return null;
-  const left = line.slice(0, colon);
-  const value = line.slice(colon + 1);
-  const semi = left.indexOf(';');
-  return semi === -1
-    ? { name: left, params: '', value }
-    : { name: left.slice(0, semi), params: left.slice(semi + 1), value };
-}
-
-function toIsoDate(raw: string): string {
-  const d = raw.slice(0, 8);
-  return `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`;
-}
-
-function toTime(raw: string): string | undefined {
-  const t = raw.indexOf('T');
-  if (t === -1) return undefined;
-  const hh = raw.slice(t + 1, t + 3);
-  const mm = raw.slice(t + 3, t + 5);
-  return `${hh}:${mm}`;
-}
-
-export function parseIcs(text: string): ParsedEvent[] {
-  const lines = unfold(text);
-  const events: ParsedEvent[] = [];
-  let cur: Partial<ParsedEvent> & { _dtendRaw?: string; _allDay?: boolean } = {};
-  let inEvent = false;
-
-  for (const line of lines) {
-    if (line === 'BEGIN:VEVENT') { inEvent = true; cur = { categories: [] }; continue; }
-    if (line === 'END:VEVENT') {
-      inEvent = false;
-      if (cur.start) {
-        let end = cur.end ?? cur.start;
-        if (cur._allDay && cur._dtendRaw) {
-          end = format(addDays(parseISO(toIsoDate(cur._dtendRaw)), -1), 'yyyy-MM-dd');
-        }
-        events.push({
-          uid: cur.uid ?? crypto.randomUUID(),
-          summary: cur.summary ?? '(ohne Titel)',
-          start: cur.start,
-          end,
-          allDay: !!cur._allDay,
-          startTime: cur.startTime,
-          endTime: cur.endTime,
-          location: cur.location,
-          description: cur.description,
-          categories: cur.categories ?? []
-        });
-      }
-      continue;
-    }
-    if (!inEvent) continue;
-    const p = parseLine(line);
-    if (!p) continue;
-    switch (p.name) {
-      case 'UID': cur.uid = p.value; break;
-      case 'SUMMARY': cur.summary = unescape(p.value); break;
-      case 'LOCATION': cur.location = unescape(p.value); break;
-      case 'DESCRIPTION': cur.description = unescape(p.value); break;
-      case 'CATEGORIES': cur.categories = unescape(p.value).split(',').map((s) => s.trim()).filter(Boolean); break;
-      case 'DTSTART':
-        cur.start = toIsoDate(p.value);
-        cur._allDay = !p.value.includes('T');
-        if (!cur._allDay) cur.startTime = toTime(p.value);
-        break;
-      case 'DTEND':
-        cur.end = toIsoDate(p.value);
-        cur._dtendRaw = p.value;
-        if (p.value.includes('T')) cur.endTime = toTime(p.value);
-        break;
-    }
-  }
-  return events;
-}
+export { parseIcs, parseIcsWithReport } from './ics-parse';
+export type { IcsReport, ParsedEvent } from './ics-parse';
+export type { DateWindow } from './ics-recurrence';
 
 // ─── mapToEvents + shiftToSchoolyear ──────────────────────────────────────────
 
-function groupsFromDescription(desc?: string): string[] {
-  if (!desc) return [];
-  const line = desc.split('\n').find((l) => l.toLowerCase().startsWith('gruppen:'));
-  if (!line) return [];
-  return line.slice(line.indexOf(':') + 1).split(',').map((s) => s.trim()).filter(Boolean);
+/**
+ * The ICS export appends "Gruppen: …" as the last line of the description. Take
+ * only that line apart again, so that a re-import does not repeat the groups in the notes.
+ */
+function splitDescription(desc?: string): { groups: string[]; notes?: string } {
+  const lines = desc?.trimEnd().split('\n') ?? [];
+  const last = lines.at(-1) ?? '';
+  const groups = last.toLowerCase().startsWith('gruppen:')
+    ? last.slice('gruppen:'.length).split(',').map((s) => s.trim()).filter(Boolean)
+    : [];
+  if (groups.length === 0) return { groups, notes: desc };
+  return { groups, notes: lines.slice(0, -1).join('\n').trim() || undefined };
 }
 
 function matchCategory(p: ParsedEvent, categories: Category[], fallbackId: UUID): UUID {
@@ -138,6 +42,7 @@ export function mapToEvents(parsed: ParsedEvent[], categories: Category[], fallb
     // stays valid against PlanEventSchema (which rejects timed events missing a time).
     const hasBothTimes = !p.allDay && !!p.startTime && !!p.endTime;
     const allDay = p.allDay || !hasBothTimes;
+    const { groups, notes } = splitDescription(p.description);
     return {
       id: crypto.randomUUID(),
       title,
@@ -148,8 +53,8 @@ export function mapToEvents(parsed: ParsedEvent[], categories: Category[], fallb
       endTime: allDay ? undefined : p.endTime,
       categoryId: matchCategory(p, categories, fallbackCategoryId),
       location: p.location,
-      notes: p.description,
-      groups: groupsFromDescription(p.description)
+      notes,
+      groups
     };
   });
 }

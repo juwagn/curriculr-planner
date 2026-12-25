@@ -1,5 +1,7 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { usePlannerStore } from '@/stores/planner';
 import { useUiStore, type SettingsTab } from '@/stores/ui';
 import { SchoolyearTab } from './SchoolyearTab';
 import { CategoriesTab } from './CategoriesTab';
@@ -8,6 +10,9 @@ import { TemplatesTab }  from './TemplatesTab';
 import { AppearanceTab } from './AppearanceTab';
 import { PublishTab }    from './PublishTab';
 import { InfoTab }       from './InfoTab';
+import { UnsavedContext } from './unsaved';
+import { DiscardPrompt } from '@/components/ui/discard-prompt';
+import { useDiscardGuard } from '@/hooks/useDiscardGuard';
 
 const NAV_GROUPS: { group: string; items: { value: SettingsTab; label: string }[] }[] = [
   {
@@ -44,11 +49,24 @@ const CONTENT: Record<SettingsTab, React.ReactNode> = {
   info:       <InfoTab />,
 };
 
+/** Tabs that edit a copy of the plan. Saving a copy of an older state would undo what was loaded since. */
+const EDITS_COPY = new Set<SettingsTab>(['schoolyear', 'categories', 'groups', 'templates', 'appearance']);
+
 export function SettingsModal() {
   const open = useUiStore((s) => s.settingsModalOpen);
   const close = useUiStore((s) => s.closeSettings);
   const tab = useUiStore((s) => s.settingsTab);
   const setTab = useUiStore((s) => s.setSettingsTab);
+
+  const [unsaved, setUnsaved] = useState(false);
+  const guard = useDiscardGuard(unsaved);
+  const loadCount = usePlannerStore((s) => s.loadCount);
+
+  useEffect(() => usePlannerStore.subscribe((now, before) => {
+    if (now.loadCount !== before.loadCount && unsaved) {
+      toast.info('Ein neuer Stand des Plans wurde geladen. Ungespeicherte Eingaben in den Einstellungen sind verworfen.');
+    }
+  }), [unsaved]);
 
   // Keep the active tab visible in the horizontally scrolling mobile nav.
   // Callback ref (not an effect): the dialog content mounts after this component, so a ref object is still null then.
@@ -60,15 +78,17 @@ export function SettingsModal() {
   if (!open) return null;
 
   return (
-    <Dialog open onOpenChange={(o) => !o && close()}>
+    <Dialog open onOpenChange={(o) => !o && guard.dismiss(close)}>
       <DialogContent
-        className="!max-w-[min(1060px,calc(100vw-2rem))] !w-[min(1060px,calc(100vw-2rem))] !p-0 h-[min(680px,90vh)] max-h-[90vh] overflow-hidden flex flex-col gap-0"
+        scrollBody={false}
+        aria-describedby={undefined}
+        className="!max-w-[min(1060px,calc(100vw-2rem))] !w-[min(1060px,calc(100vw-2rem))] h-[min(680px,90vh)]"
       >
         {/* Accessible hidden title */}
         <DialogTitle className="sr-only">Einstellungen</DialogTitle>
 
         {/* Mobile header row: reserves space for the close button so it never covers a tab */}
-        <div className="flex h-12 shrink-0 items-center border-b border-[var(--color-ink-200)] px-4 text-[15px] font-semibold sm:hidden" aria-hidden="true">
+        <div className="flex h-14 shrink-0 items-center border-b border-[var(--color-ink-200)] px-4 text-[15px] font-semibold sm:hidden" aria-hidden="true">
           Einstellungen
         </div>
 
@@ -112,26 +132,21 @@ export function SettingsModal() {
                   <button
                     key={value}
                     ref={tab === value ? activeRef : undefined}
-                    onClick={() => setTab(value)}
+                    onClick={() => { if (value !== tab) guard.request(() => setTab(value)); }}
                     aria-current={tab === value ? 'page' : undefined}
-                    style={{
-                      background: tab === value ? 'var(--color-marine-800)' : 'transparent',
-                      color: tab === value ? 'var(--color-paper-card)' : 'var(--color-ink-500)',
-                      fontWeight: tab === value ? 600 : 400,
-                      transitionDuration: 'var(--dur-state)',
-                      transitionTimingFunction: 'var(--ease-state)',
-                    }}
                     className="
                       text-left text-[13px] whitespace-nowrap
-                      transition-colors
-                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-marine-500)]
+                      font-medium text-[var(--color-ink-500)] hover:text-[var(--color-ink-900)]
+                      aria-[current=page]:bg-[var(--cl-line)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-ink-900)]
+                      transition-colors duration-[var(--dur-state)] ease-[var(--ease-state)]
+                      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-marine-500)]
 
                       /* desktop */
                       sm:w-[calc(100%-8px)] sm:mx-1 sm:px-4 sm:py-1.5
                       sm:rounded-[var(--radius-default)]
 
                       /* mobile: compact horizontal pill */
-                      px-3 py-2 my-1.5 mx-1 min-h-9 pointer-coarse:min-h-11
+                      px-3 py-2 my-1.5 mx-1 sm:my-0 min-h-9 max-lg:min-h-11 pointer-coarse:min-h-11
                       rounded-[var(--radius-default)]
                     "
                   >
@@ -143,10 +158,19 @@ export function SettingsModal() {
           </nav>
 
           {/* ── Content area ── */}
-          <div className="flex-1 overflow-y-auto p-6 min-w-0 bg-[var(--color-paper-card)]">
-            {CONTENT[tab]}
+          <div className="relative flex-1 overflow-y-auto p-4 sm:mt-11 sm:px-6 sm:pt-1 sm:pb-6 min-w-0 bg-[var(--color-paper-card)]">
+            <UnsavedContext key={EDITS_COPY.has(tab) ? loadCount : undefined} value={setUnsaved}>
+              {CONTENT[tab]}
+            </UnsavedContext>
           </div>
         </div>
+        {guard.asking && (
+          <DiscardPrompt
+            onKeep={guard.keep}
+            onDiscard={guard.discard}
+            className="shrink-0 border-t border-[var(--color-ink-200)] bg-muted px-4 py-3"
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

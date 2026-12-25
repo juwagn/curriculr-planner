@@ -43,3 +43,26 @@ export function takeVerifier(): string | null {
     return null;
   }
 }
+
+export const LOGIN_ADDRESS_KEY = 'curriculr-planner:login-address';
+
+/** Stores where this tab's login starts: the code that comes back may go to that address only. */
+export function rememberLoginAddress(baseUrl: string): boolean {
+  try {
+    sessionStorage.setItem(LOGIN_ADDRESS_KEY, baseUrl);
+    return sessionStorage.getItem(LOGIN_ADDRESS_KEY) === baseUrl;
+  } catch {
+    return false;
+  }
+}
+
+/** Reads and deletes the address of the login. */
+export function takeLoginAddress(): string | null {
+  try {
+    const baseUrl = sessionStorage.getItem(LOGIN_ADDRESS_KEY);
+    sessionStorage.removeItem(LOGIN_ADDRESS_KEY);
+    return baseUrl || null;
+  } catch {
+    return null;
+  }
+}

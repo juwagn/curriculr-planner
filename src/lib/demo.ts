@@ -22,6 +22,8 @@ function timed(title: string, date: string, startTime: string, endTime: string, 
   return { id: uid(), title, start: date, end: date, allDay: false, startTime, endTime, categoryId, groups };
 }
 
+export const DEMO_DOC_ID = 'demo-2026-27';
+
 export function createDemoDoc(): PlannerDocument {
   const now = new Date().toISOString();
   const events: PlanEvent[] = [
@@ -45,7 +47,7 @@ export function createDemoDoc(): PlannerDocument {
   return {
     version: 6,
     schoolyear: {
-      id: 'demo-2026-27',
+      id: DEMO_DOC_ID,
       label: '2026/27',
       firstSchoolDay: '2026-08-12',
       firstTeachingDay: '2026-08-12',

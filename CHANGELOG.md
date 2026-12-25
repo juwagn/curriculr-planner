@@ -1,46 +1,107 @@
 # Changelog
 
-Alle nennenswerten Änderungen am **Curriculr Planner** werden hier dokumentiert.
+Alle nennenswerten Änderungen am **Curricu:lr Planer** werden hier dokumentiert.
 
 Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unveröffentlicht]
-
-### Geändert
-- **Design-Dokumentation:** Die Kategoriefarbe für Sonderveranstaltungen steht jetzt als Olivbraun (#8C7B4F) im `DESIGN.md`, so wie sie im Programm verwendet wird. Violett ist in der Curricu:lr-Familie nicht vorgesehen.
+## [Unreleased]
 
 ### Neu
+
+**Pläne sicher speichern**
+- **Warnleiste bei Speicherproblemen:** Lässt sich ein Plan nicht speichern, nennt der Planer die Ursache. Sie können ein Backup herunterladen und erneut speichern.
+- **Plan in zwei Tabs:** Der Planer überschreibt keinen Stand mehr stillschweigend. Sie wählen, welcher Stand gilt.
+- **Hilfeseite bei Darstellungsfehlern:** Statt einer leeren Seite erscheinen Planauswahl und Download der Rohdaten.
+- **Pläne verwalten:** Ein JSON-Backup lässt sich dort direkt laden. Nicht lesbare Pläne bleiben sichtbar und lassen sich als Rohdaten herunterladen oder löschen.
+- **Alle lokalen Daten löschen:** Die neue Funktion entfernt an gemeinsam genutzten Computern Pläne, Verbindung und Anmeldung.
+
+**Planen**
 - **Termine für Eltern:** Im Termin-Dialog lässt sich ein Termin mit einem Klick für Eltern markieren.
-- Gruppen werden ohne Dubletten und ohne überflüssige Leerzeichen gespeichert.
-- **Wochenliste für schmale Bildschirme:** Unter 1024 px Breite ersetzt eine Agenda die Wochentabelle. Je Schulwoche eine lesbare Karte mit Termin, Kategorie und Uhrzeit; die Schulwochen-Spalte (SW 00, 01 …) bleibt links erhalten. Mehrtägige Termine erscheinen einmal je Woche mit Enddatum. Termin und Notiz lassen sich je Woche direkt anlegen. Alle Bedienelemente sind mindestens 44 px hoch; es entsteht kein horizontales Scrollen (geprüft bei 768 und 390 px).
+- **Ferien bearbeiten:** In den Einstellungen lassen sich Ferienzeilen hinzufügen und löschen.
+- **Quartalsgrenzen:** Der Assistent schlägt sie aus dem Schuljahr vor.
+- **Rückgängig nach dem Löschen:** Die Meldung zu gelöschten Terminen und Notizen bietet **Rückgängig** an.
+- **Termin anzeigen:** Liegt ein gespeicherter Termin in einem anderen Quartal, führt **Anzeigen** dorthin.
+- **ICS-Import mit Serienterminen:** Der Import übernimmt Serien samt Ausnahmen. Endlose Serien reichen vom vorigen bis zum übernächsten Schuljahr. Hinweise nennen ausgelassene und angepasste Einträge.
+
+**Ansichten und Bedienung**
+- **Wochenliste für schmale Bildschirme:** Unter 1024 px Breite zeigt eine Liste je Schulwoche eine Karte mit Terminen und Notizen. Die Schulwochen-Spalte bleibt erhalten, seitliches Scrollen entfällt.
+- **Jahresübersicht:** Kürzel mit Legende nennen die Kategorien. Bei mehreren Terminen am Tag erscheint eine Auswahl. Unter 1024 px Breite zeigt eine Liste die Monate.
+- **Bedienung ohne Maus:** Pfeiltasten führen in Tabelle und Jahresübersicht von Tag zu Tag, die Eingabetaste öffnet oder legt an. Die Leertaste nimmt Termine, Notizen und Vorlagen auf und legt sie ab.
+- **Hilfe in der Kopfzeile:** Das Fragezeichen öffnet die Hilfe direkt. Neue Themen sind unter anderem Notizen, Tastatur, Druck, WordPress und Löschen von Daten.
+- **Druck:** Der Ausdruck nennt Kategorien als Text und die Namen der Feiertage.
+
+**WordPress und Dokumentation**
+- **Plan auf WordPress gelöscht:** Sie können ihn neu anlegen oder die Verknüpfung lösen.
+- **Stufe zurücksetzen:** Beim Veröffentlichen lässt sich auch eine niedrigere Stufe wählen.
+- **Anleitungen:** Neu sind eine Kurzanleitung, ausführliche Anleitungen und eine Handreichung für Schulleitungen. Eine Datenschutzbeschreibung und eine Liste fremder Bestandteile liegen bei.
 
 ### Geändert
-- **Gestaltung nach Curricu:lr-Designpaket:** Farben, Radien, Schatten und Schrift kommen aus den `--cl-*`-Tokens, Inter wird lokal aus dem Paket geladen. Kopfzeile, Werkzeugleiste und Tabellenkopf stehen auf heller Fläche mit feiner Linie; Marine bleibt für die Hauptaktion („Termin anlegen“), ausgewählte Elemente und Daten. Aktive Reiter (Ansicht, Quartal) sind unterstrichen.
-- **Flache Oberfläche:** Verlauf und Schatten der Startseite entfernt, Schatten nur noch bei Dialogen und Popovern. Keine Großbuchstaben mit Sperrung mehr in Tabellenköpfen und Gruppenüberschriften; keine Schrift unter 12 px.
-- **Anrede vereinheitlicht:** Oberfläche, Hilfe und Tour verwenden „Sie“ oder Aufforderungen ohne Anrede („Wo ist dein Plan?“ heißt jetzt „Jahresplan auswählen“).
-- **Logo und Favicon:** Bildmarke und Wortmarken aus dem Designpaket (`curriculr-icon.svg`, `curriculr-logo-auf-hell.svg`, `curriculr-logo-auf-dunkel.svg`); der Seitentitel lautet „Curricu:lr Planer“.
-- Platzhalter „+ Termin“ und „Notiz hinzufügen“ erscheinen nur noch bei Hover.
-- Die Standardkategorie „Sonderveranstaltung“ und das Demo-Beispiel nutzen kein Violett mehr (Designregel); vorhandene Pläne behalten ihre Farben.
+- **Lizenz:** Der Planer steht jetzt unter der MPL-2.0. Die Wortmarke Curricu:lr und das Logo sind ausgenommen.
+- **Excel-Export:** Die Datei folgt dem Format des Terminplan-Konverters und enthält zusätzliche Spalten.
+- **Rückgängig** betrifft nur Termine und Notizen, nicht die Einstellungen.
+- **Termin-Dialog:** Das Enddatum wandert mit dem Startdatum mit. Ein Termin aus einer Vorlage entsteht erst beim Speichern.
+- **Rückfrage vor dem Verwerfen:** Dialoge schließen nicht mehr ohne Nachfrage, wenn Eingaben ungespeichert sind.
+- **Start:** Ein Plan öffnet im aktuellen Quartal. Demo und Tour verwenden einen vorhandenen Demo-Plan weiter.
+- **Konfliktdialog:** Er nennt die Folgen jeder Auswahl und bietet ein Backup an.
+- **ICS-Import:** Die Rückmeldung nennt die Zahl der Termine, auch derer außerhalb des Schuljahres.
+- **Stufen beim Veröffentlichen:** Der Dialog erklärt, wer einen gesendeten Plan erhält. **Entwurf**, **Intern** und **Öffentlich** sind Kennzeichnungen.
+- **Kalender-Links:** Ein Hinweis nennt, an wen Sie Links weitergeben können.
+- **JSON-Backup:** Der Import nimmt Dateien bis 10 MB an.
+- **WordPress-Adresse:** Der Planer ergänzt `https://`. Nach einem Wechsel der Adresse melden Sie sich neu an.
+- **WordPress-Verbindung:** Adresse und Schuljahr-Schlüssel gelten erst nach Verlassen des Feldes oder mit der Eingabetaste.
+- **Gruppen:** Sie werden ohne Dubletten und ohne überflüssige Leerzeichen gespeichert.
+- **Gestaltung:** Farben, Schrift, Logo und Symbole folgen dem Curricu:lr-Designpaket. Rahmenflächen sind hell und flach, Marine kennzeichnet Hauptaktion, Auswahl und Daten.
+- **Kategoriefarben:** „Sonderveranstaltung“ ist in neuen Plänen olivbraun statt violett. Vorhandene Pläne behalten ihre Farben.
+- **Lesbarkeit:** Keine Schrift ist kleiner als 12 px, gesperrte Großbuchstaben entfallen. Platzhalter wie „+ Termin“ erscheinen nur bei Hover oder Fokus.
+- **Dialoge:** Sie passen in niedrige Fenster. Bedienelemente sind größer, Farbfelder tragen deutsche Namen.
+- **Texte:** Oberfläche, Hilfe und Tour sprechen Sie mit „Sie“ an. Hinweise zur Schulwoche heißen einheitlich „Notiz“.
+- **Info & Datenschutz:** Die Angaben zu Speicherorten, Verbindungen und zum Löschen sind berichtigt und ergänzt.
 
 ### Behoben
-- Felder im Termin-Dialog sind für Vorlese-Programme beschriftet.
-- Assistent und Einstellungen passen sich schmalen Bildschirmen an.
-- Knöpfe und Felder haben größere Klickflächen.
-- Der Tastatur-Fokus ist besser zu sehen.
-- Nach einem Speicherfehler bleibt das Veröffentlichen bedienbar. Es erscheint die Meldung „Server-Stand konnte nicht gespeichert werden.“
-- Termintexte stehen unter 1024 px nicht mehr Buchstabe für Buchstabe untereinander; ab 1024 px werden lange Wörter in der Tabelle mit Silbentrennung umbrochen.
-- Emojis in der Oberfläche (Notiz, Warnung, Konflikte, Hilfe) durch Lucide-Symbole ersetzt; Symbolschaltflächen tragen eine Beschriftung.
-- Kontrast der Konflikt-Anzeige in der Kopfzeile (zuvor 2,7 : 1).
-- Fehlende Hauptüberschrift (h1) auf Startseite und im Editor ergänzt.
-- **Kein stilles Überschreiben beim Start:** Beim Öffnen wird der lokale Plan nur noch durch den WordPress-Stand ersetzt, wenn dort eine neuere Version liegt und lokal nichts Ungesendetes vorhanden ist. Bei gleicher Version bleibt der lokale Stand unverändert. Liegt eine neuere Version vor und gibt es lokale, noch nicht gesendete Änderungen, erscheint der Hinweis „WordPress hat eine neuere Version“ und Sie entscheiden zwischen „Server-Stand laden“ und „Meinen Stand behalten“. Wird während des Ladens weitergearbeitet oder ein anderer Plan geöffnet, wird das Ladeergebnis verworfen.
-- **„Server-Stand laden“:** Der geladene Stand wird jetzt lokal gespeichert, und das nächste Senden führt nicht erneut zur Meldung „WordPress hat eine neuere Version“.
-- **ICS-Import:** Ungültige Termine (z. B. Ende vor Beginn) werden beim Import übersprungen und in der Rückmeldung mit Anzahl und Titel genannt. Ein einzelner fehlerhafter Termin verhindert nicht mehr das Speichern des Plans.
+
+**Speichern und Eingeben**
+- Änderungen bleiben auch beim schnellen Schließen, Neuladen oder Planwechsel erhalten.
+- Leere oder ungültige Felder blockieren das Speichern des Plans nicht mehr. Vertippte Jahreszahlen halten den Planer nicht mehr an.
+- Dialoge behalten getippten Text. Offene Dialoge überschreiben keine Änderungen aus einem anderen Tab.
+- Eine von Hand gewählte Kategorie bleibt erhalten. Stichwörter lassen sich mit Komma und Leerzeichen eingeben.
+- Beim Verschieben mehrtägiger Termine zählt der angefasste Tag. Ein Sonntagstermin bleibt am Sonntag.
+- Der Assistent behält beim Zurückgehen die Eingaben und prüft die Quartalsgrenzen.
+- Der Ferienabruf meldet leere und unlesbare Antworten. Selbst ergänzte Ferien bleiben erhalten.
+
+**Druck, Export und Import**
+- Druck und Excel-Datei enthalten alle Termine, auch am Wochenende, in den Ferien und außerhalb des Schuljahres.
+- Im Druck werden lange Titel nicht mehr abgeschnitten, und die Fußzeile verdeckt nichts.
+- Der Terminplan-Konverter liest den Excel-Export wieder ein.
+- Der ICS-Import übernimmt Uhrzeiten aus anderen Zeitzonen richtig.
+- Fehlerhafte Einträge brechen den ICS-Import nicht mehr ab. Die Rückmeldung nennt übersprungene Termine. Sehr große Dateien blockieren den Planer nicht.
+- Auf der Startseite lässt sich wieder ein neuer Plan aus einer ICS-Datei erstellen.
+
+**WordPress**
+- Das Laden ersetzt keinen lokalen Stand mehr ohne Rückfrage, auch nicht beim Start.
+- Trifft ein neuer Stand ein, während die Einstellungen offen sind, zeigen sie sofort diesen Stand. Speichern macht ihn nicht mehr rückgängig.
+- Nach **Server-Stand laden** erscheint beim nächsten Senden nicht erneut der Konfliktdialog.
+- Die gewählte Stufe bleibt nach einem Konflikt erhalten. Der Hinweis auf eine neuere Version erscheint wieder.
+- Meldungen unterscheiden abgelaufene Sitzung und fehlende Berechtigung. Nach einem Fehler bleibt das Veröffentlichen bedienbar.
+- Der Plan auf dem Gerät erscheint beim Start sofort, auch wenn WordPress nicht antwortet. Dauert eine Anfrage zu lange, erscheint eine Meldung.
+- Umlaute im Namen der angemeldeten Person werden richtig angezeigt. Meldungen zur Anmeldung nennen den Grund auf Deutsch.
+- Nach einem Wechsel von Adresse oder Schlüssel überschreibt der Planer keinen fremden Plan.
+- Das Löschen eines Plans entfernt auch Verknüpfung und Kalender-Links. Nach Abmelden oder Schließen öffnet sich kein Plan nachträglich.
+
+**Darstellung und Barrierefreiheit**
+- Termintexte stehen auf schmalen Bildschirmen nicht mehr Buchstabe für Buchstabe untereinander. Assistent und Einstellungen passen sich an.
+- Der Tastatur-Fokus ist besser zu sehen und kehrt nach Dialogen zurück. Esc schließt Leisten. `Strg+Z` wirkt nicht hinter offenen Dialogen.
+- Felder, Symbolknöpfe und Überschriften sind für Vorlese-Programme beschriftet. Emojis sind durch Symbole ersetzt.
+- Kontrastmodus und reduzierte Bewegung werden beachtet. Die Konflikt-Anzeige hat genügend Kontrast.
+- Datumsfelder und Meldungen bleiben hell, auch wenn das Betriebssystem dunkel eingestellt ist. Unter der Wochenliste bleibt keine leere Fläche.
+
+### Entfernt
+- Der Info-Dialog führt keinen eigenen Änderungsverlauf mehr. Er verlinkt stattdessen dieses Dokument.
 
 ### Sicherheit
-- Die Anmeldung mit IServ wird in dem Browser-Tab abgeschlossen, in dem sie begonnen wurde. Sonst erscheint die Meldung „Diese Anmeldung wurde nicht in diesem Tab begonnen. Bitte melden Sie sich erneut an.“
-- Der Excel-Export nutzt eine kleinere, gepflegte Bibliothek. Inhalt und Aufbau der Datei sind unverändert.
-- Bibliotheken mit bekannten Schwachstellen sind aktualisiert oder ersetzt.
+- Anmeldung und Verbindung zu WordPress sind überarbeitet. Nach dem Update ist eine neue Anmeldung nötig.
+- Die Anmeldung mit IServ wird in dem Browser-Tab abgeschlossen, in dem sie begonnen wurde. Sonst bittet eine Meldung um eine erneute Anmeldung.
+- Die mitgelieferten Bibliotheken sind aktualisiert. Den Excel-Export übernimmt eine kleinere, gepflegte Bibliothek.
 
 ---
 

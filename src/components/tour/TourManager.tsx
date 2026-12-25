@@ -17,7 +17,9 @@ export function TourManager() {
       nextBtnText: 'Weiter →',
       prevBtnText: '← Zurück',
       doneBtnText: 'Fertig',
-      progressText: '{{current}} / {{total}}',
+      progressText: 'Schritt {{current}} von {{total}}',
+      // driver.js hardcodes an English label
+      onPopoverRender: (popover) => popover.closeButton.setAttribute('aria-label', 'Tour beenden'),
     });
     driverObj.drive();
   }, [tourPending, setTourPending]);

@@ -6,7 +6,67 @@
 
 @import "tw-animate-css";
 
-@import "shadcn/tailwind.css";
+/* State variants used by the shadcn/ui components (from shadcn/tailwind.css, MIT). */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
 
 @custom-variant dark (&:is([data-theme="dark"] *));
 
@@ -75,6 +135,11 @@
   --dur-state: var(--cl-duration);
   --dur-modal: var(--cl-duration);
 }
+
+/* The token file allows both schemes; a pinned theme must also pin native
+   controls (date pickers, scrollbars), whatever the operating system prefers. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 
 html, body {
   height: 100%;
@@ -164,7 +229,7 @@ html, body {
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
@@ -197,7 +262,7 @@ html, body {
 
 .driver-popover-progress-text {
   color: var(--color-ink-500) !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
 }
 
 .driver-popover-next-btn,
@@ -208,6 +273,7 @@ html, body {
   border-radius: var(--radius-pill) !important;
   font-size: 12px !important;
   font-weight: 600 !important;
+  min-height: 36px;
   padding: 4px 12px !important;
 }
 
@@ -218,6 +284,7 @@ html, body {
   border-radius: var(--radius-pill) !important;
   font-size: 12px !important;
   font-weight: 600 !important;
+  min-height: 36px;
   padding: 4px 12px !important;
 }
 
@@ -229,6 +296,30 @@ html, body {
   outline: 3px solid var(--color-gelb-500) !important;
   outline-offset: 2px !important;
 }
+
+/* No open/close animation for dialogs, popovers and menus on request. */
+@media (prefers-reduced-motion: reduce) {
+  [data-slot] {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* High-contrast modes drop shadows and backgrounds, our usual focus and
+   selection marks. Replace them with system colors. */
+@media (forced-colors: active) {
+  :focus-visible,
+  :is([role^="menuitem"], [role="option"]):focus {
+    outline: 2px solid CanvasText !important;
+    outline-offset: 2px !important;
+  }
+  :is([aria-current="page"], [aria-pressed="true"], [role="tab"][aria-selected="true"]) {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}
+
 /* Logo: light wordmark by default, dark wordmark in the dark theme. */
 .cl-logo-dunkel { display: none; }
 :root[data-theme="dark"] .cl-logo-hell { display: none; }

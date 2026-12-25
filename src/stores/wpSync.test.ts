@@ -8,13 +8,14 @@ vi.mock('@/lib/wp-sync', () => ({
   fetchDoc: vi.fn(),
 }));
 
-vi.mock('@/lib/wp-sync-config', () => ({
+vi.mock('@/lib/wp-sync-config', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/wp-sync-config')>()),
   loadWpConfig: () => ({ enabled: false, baseUrl: '', links: {} }),
   saveWpConfig: vi.fn(),
 }));
 
 vi.mock('@/lib/storage', () => ({
-  storage: { saveDoc: vi.fn(), setActiveDoc: vi.fn() },
+  storage: { saveDoc: vi.fn(), setActiveDoc: vi.fn(), getRawDoc: () => null, readLastSaved: () => null },
 }));
 
 import { fetchDoc, pushDoc } from '@/lib/wp-sync';
@@ -34,7 +35,7 @@ function setDocFn() { /* no-op */ }
 
 beforeEach(() => {
   useWpSyncStore.setState({ config: baseConfig, syncState: 'idle', message: '', conflict: null, pendingPull: null });
-  useAuthStore.setState({ token: 'tok123', claims: null });
+  useAuthStore.setState({ token: 'tok123', claims: { sub: 'u', name: 'N', groups: [], exp: 9999999999 }, expiresAt: 9999999999, baseUrl: 'https://example.com' });
 });
 
 describe('pull()', () => {
@@ -238,7 +239,7 @@ describe('acceptServer() — "Server-Stand laden" (TS-03)', () => {
 
   it('sets knownVersion, saves locally, and the next push uses the server version (no repeated 409)', async () => {
     vi.mocked(storage.saveDoc).mockClear();
-    useWpSyncStore.setState({ syncState: 'conflict', conflict: { docId: 'sy1', serverVersion: 5, serverDoc } });
+    useWpSyncStore.setState({ syncState: 'conflict', conflict: { docId: 'sy1', serverVersion: 5, serverDoc, serverStage: 'entwurf' } });
     const setDoc = vi.fn();
     await useWpSyncStore.getState().acceptServer(setDoc);
     const s = useWpSyncStore.getState();
@@ -286,7 +287,7 @@ describe('Speicherfehler beim Übernehmen des Server-Stands', () => {
 
   it('acceptServer(): meldet Fehler, behält den Konflikt und ändert nichts lokal', async () => {
     const serverDoc = mkDoc('2026-11-11T08:00:00Z');
-    useWpSyncStore.setState({ syncState: 'conflict', conflict: { docId: 'sy1', serverVersion: 5, serverDoc } });
+    useWpSyncStore.setState({ syncState: 'conflict', conflict: { docId: 'sy1', serverVersion: 5, serverDoc, serverStage: 'entwurf' } });
     const setDoc = vi.fn();
     expect(await useWpSyncStore.getState().acceptServer(setDoc)).toBe(false);
     const s = useWpSyncStore.getState();

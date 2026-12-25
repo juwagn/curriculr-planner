@@ -1,198 +1,159 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { DateInput } from '@/components/ui/date-input';
+import { FieldError } from '@/components/ui/field-error';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CategoryFields } from '@/components/settings/CategoryFields';
+import { focusCategoryName } from '@/components/settings/focus-category';
+import { fromDrafts, newCategoryDraft, toDraft, type CategoryDraft } from '@/lib/category-draft';
+import type { FieldProblem } from '@/lib/plan-validation';
+import { validateQuarterBoundaries } from '@/lib/quarters';
+import { Plus, X } from 'lucide-react';
+import type { Schoolyear } from '@/types';
 import type { Step2Data } from './wizard-state';
-import type { Category } from '@/types';
 
 interface Props {
   initial: Step2Data;
-  onBack(): void;
+  /** The boundaries have to lie inside this range. */
+  schoolyear?: Pick<Schoolyear, 'firstSchoolDay' | 'lastSchoolDay'>;
+  /** The boundaries shown are the unchanged suggestion. */
+  suggested?: boolean;
+  /** Receives the current input, complete or not, so that it is there again later. */
+  onBack(data: Step2Data): void;
   onNext(data: Step2Data): void;
+  /** Receives the unfinished input after every change. */
+  onChange?(data: Step2Data): void;
 }
 
-export function Step2Categories({ initial, onBack, onNext }: Props) {
-  const [data, setData] = useState<Step2Data>(initial);
+const QUARTERS = [0, 1, 2] as const;
+const inputId = (field: string) => `wizard-${field}`;
+const errorId = 'wizard-step2-error';
+
+export function Step2Categories({ initial, schoolyear, suggested = false, onBack, onNext, onChange }: Props) {
+  const [boundaries, setBoundaries] = useState(initial.quarterBoundaries);
+  const [categories, setCategories] = useState<CategoryDraft[]>(() => initial.categories.map(toDraft));
+  const [groups, setGroups] = useState(initial.availableGroups);
   const [groupInput, setGroupInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<FieldProblem | null>(null);
+  const [showMissing, setShowMissing] = useState(false);
 
-  const updateCat = (id: string, patch: Partial<Category>) => {
-    setData((d) => ({
-      ...d,
-      categories: d.categories.map((c) => (c.id === id ? { ...c, ...patch } : c))
-    }));
-  };
-
-  const addCat = () => {
-    setData((d) => ({
-      ...d,
-      categories: [
-        ...d.categories,
-        { id: crypto.randomUUID(), label: 'Neue Kategorie', color: '#0058A0', slug: `neu-${Date.now()}`, keywords: [] }
-      ]
-    }));
-  };
-
-  const removeCat = (id: string) => {
-    setData((d) => ({ ...d, categories: d.categories.filter((c) => c.id !== id) }));
-  };
+  const data = useMemo<Step2Data>(
+    () => ({ quarterBoundaries: boundaries, categories: fromDrafts(categories), availableGroups: groups }),
+    [boundaries, categories, groups]
+  );
+  useEffect(() => onChange?.(data), [data, onChange]);
 
   const addGroup = () => {
     const v = groupInput.trim();
-    if (!v || data.availableGroups.includes(v)) return;
-    setData((d) => ({ ...d, availableGroups: [...d.availableGroups, v] }));
+    if (!v || groups.includes(v)) return;
+    setGroups([...groups, v]);
     setGroupInput('');
   };
 
-  const removeGroup = (g: string) => {
-    setData((d) => ({ ...d, availableGroups: d.availableGroups.filter((x) => x !== g) }));
-  };
-
-  const updateQB = (i: 0 | 1 | 2, value: string) => {
-    setData((d) => {
-      const qb = [...d.quarterBoundaries] as [string, string, string];
-      qb[i] = value;
-      return { ...d, quarterBoundaries: qb };
-    });
+  const changeBoundary = (i: 0 | 1 | 2, value: string) => {
+    const next = [...boundaries] as Step2Data['quarterBoundaries'];
+    next[i] = value;
+    setProblem(null);
+    setBoundaries(next);
   };
 
   const handleNext = () => {
-    if (data.quarterBoundaries.some((q) => !q)) return setError('Alle 3 Quartal-Grenzen erforderlich');
-    if (data.quarterBoundaries[0] >= data.quarterBoundaries[1]) return setError('Q1-Ende < Q2-Ende');
-    if (data.quarterBoundaries[1] >= data.quarterBoundaries[2]) return setError('Q2-Ende < Q3-Ende');
-    if (data.categories.some((c) => !c.label.trim())) return setError('Kategorie-Labels erforderlich');
-    setError(null);
-    onNext(data);
+    const found = validateQuarterBoundaries(boundaries, schoolyear);
+    setProblem(found);
+    const unnamed = categories.findIndex((c) => !c.label.trim());
+    setShowMissing(unnamed >= 0);
+    if (found) document.getElementById(inputId(found.field))?.focus();
+    else if (unnamed >= 0) focusCategoryName(unnamed);
+    else onNext(data);
   };
 
   return (
     <div className="space-y-6">
       <div className="space-y-3">
-        <h3 className="text-[12px] font-semibold text-[var(--color-ink-500)]">
-          Quartal-Grenzen
-        </h3>
-        <div className="grid grid-cols-3 gap-3">
-          <div>
-            <Label>Q1-Ende</Label>
-            <DateInput value={data.quarterBoundaries[0]} onValueChange={(v) => updateQB(0, v)} />
-          </div>
-          <div>
-            <Label>Q2-Ende</Label>
-            <DateInput value={data.quarterBoundaries[1]} onValueChange={(v) => updateQB(1, v)} />
-          </div>
-          <div>
-            <Label>Q3-Ende</Label>
-            <DateInput value={data.quarterBoundaries[2]} onValueChange={(v) => updateQB(2, v)} />
-          </div>
+        <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Quartalsgrenzen</h3>
+        {suggested && (
+          <p className="text-[13px] text-[var(--color-ink-500)]">
+            Vorschlag aus Ihrem Schuljahr{boundaries[1].slice(5, 7) === '01' && ': Das 2. Quartal endet mit dem Halbjahr im Januar'}. Bitte prüfen und bei Bedarf ändern.
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-3">
+          {QUARTERS.map((i) => {
+            const field = `quarter-${i}`;
+            const invalid = problem?.field === field;
+            return (
+              <div key={field}>
+                <Label htmlFor={inputId(field)} className="mb-1.5">Ende {i + 1}. Quartal</Label>
+                <DateInput
+                  id={inputId(field)}
+                  required
+                  value={boundaries[i]}
+                  onValueChange={(v) => changeBoundary(i, v)}
+                  {...(invalid ? { 'aria-invalid': true, 'aria-describedby': errorId } : {})}
+                />
+                {invalid && <FieldError id={errorId} role="alert">{problem.message}</FieldError>}
+              </div>
+            );
+          })}
         </div>
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-[12px] font-semibold text-[var(--color-ink-500)]">
-          Kategorien
-        </h3>
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="text-[12px] text-[var(--color-ink-500)]">
-              <th className="text-left py-2 font-semibold">Label</th>
-              <th className="w-12 font-semibold">Farbe</th>
-              <th className="text-left font-semibold">Stichwörter (kommasepariert)</th>
-              <th className="w-8"></th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.categories.map((c) => (
-              <tr key={c.id}>
-                <td className="py-1 pr-2">
-                  <Input
-                    placeholder="Label"
-                    value={c.label}
-                    onChange={(e) => updateCat(c.id, { label: e.target.value })}
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <input
-                    type="color"
-                    value={c.color}
-                    onChange={(e) => updateCat(c.id, { color: e.target.value })}
-                    className="w-10 h-8 rounded-[var(--radius-input)] border border-[var(--color-ink-200)] cursor-pointer"
-                  />
-                </td>
-                <td className="py-1 pr-2">
-                  <Input
-                    value={c.keywords.join(', ')}
-                    onChange={(e) =>
-                      updateCat(c.id, {
-                        keywords: e.target.value.split(',').map((s) => s.trim()).filter(Boolean)
-                      })
-                    }
-                  />
-                </td>
-                <td className="py-1">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={() => removeCat(c.id)}
-                    disabled={c.slug === 'sondertag'}
-                    title={c.slug === 'sondertag' ? 'System-Kategorie (nicht löschbar)' : 'Löschen'}
-                  >
-                    &#x2715;
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <Button variant="outline" size="sm" onClick={addCat}>+ Kategorie</Button>
+        <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Kategorien</h3>
+        <CategoryFields
+          categories={categories}
+          onChange={(id, patch) => setCategories(categories.map((c) => (c.id === id ? { ...c, ...patch } : c)))}
+          onDelete={(category) => setCategories(categories.filter((c) => c.id !== category.id))}
+          locked={(c) => (c.slug === 'sondertag' ? 'Diese Kategorie gehört zum Programm und bleibt bestehen' : undefined)}
+          showMissing={showMissing}
+        />
+        <Button variant="outline" size="sm" onClick={() => setCategories([...categories, newCategoryDraft(categories)])}>
+          <Plus aria-hidden="true" /> Kategorie hinzufügen
+        </Button>
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-[12px] font-semibold text-[var(--color-ink-500)]">
-          Gruppen
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {data.availableGroups.map((g) => (
-            <span
+        <h3 className="text-[13px] font-semibold text-[var(--color-ink-500)]">Gruppen</h3>
+        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+          {groups.map((g) => (
+            <li
               key={g}
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-[var(--radius-pill)] bg-[var(--color-marine-100)] text-[var(--color-marine-700)] text-[13px]"
+              className="inline-flex min-h-9 items-center gap-1 rounded-[var(--radius-pill)] bg-[var(--color-marine-100)] pl-3 text-[13px] text-[var(--color-marine-700)]"
             >
               {g}
               <button
-                onClick={() => removeGroup(g)}
-                className="hover:text-[var(--color-status-red)] transition-colors"
-                style={{ transitionDuration: 'var(--dur-state)' }}
+                type="button"
+                onClick={() => setGroups(groups.filter((x) => x !== g))}
+                className="grid size-9 place-items-center rounded-full hover:text-[var(--color-status-red)] focus-visible:shadow-[var(--cl-focus-ring)] focus-visible:outline-none pointer-coarse:size-11"
                 aria-label={`${g} entfernen`}
               >
-                &#x2715;
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-            </span>
+            </li>
           ))}
-        </div>
-        <div className="flex gap-2">
-          <Input
-            placeholder="Neue Gruppe (Enter zum Hinzufügen)"
-            value={groupInput}
-            onChange={(e) => setGroupInput(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addGroup())}
-          />
-          <Button variant="outline" onClick={addGroup}>Hinzufügen</Button>
+        </ul>
+        <div>
+          <Label htmlFor={inputId('group')} className="mb-1.5">Neue Gruppe</Label>
+          <div className="flex gap-2">
+            <Input
+              id={inputId('group')}
+              placeholder="Neue Gruppe (Enter zum Hinzufügen)"
+              value={groupInput}
+              onChange={(e) => setGroupInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                addGroup();
+              }}
+            />
+            <Button variant="outline" onClick={addGroup}>Hinzufügen</Button>
+          </div>
         </div>
       </div>
 
-      {error && (
-        <div
-          role="alert"
-          className="p-3 rounded-[var(--radius-default)] text-[13px]"
-          style={{ background: 'var(--color-danger-bg)', color: 'var(--color-status-red)' }}
-        >
-          {error}
-        </div>
-      )}
-
-      <div className="flex justify-between pt-4 border-t border-[var(--color-ink-200)]">
-        <Button variant="ghost" onClick={onBack}>&#x2190; Zurück</Button>
-        <Button onClick={handleNext}>Weiter &#x2192;</Button>
+      <div className="flex justify-between border-t border-[var(--color-ink-200)] pt-4">
+        <Button variant="ghost" onClick={() => onBack(data)}>Zurück</Button>
+        <Button onClick={handleNext}>Weiter</Button>
       </div>
     </div>
   );

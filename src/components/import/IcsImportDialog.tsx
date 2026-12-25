@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { TriangleAlert } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { countEvents } from '@/lib/publish-helpers';
 import { mapToEvents, shiftToSchoolyear, type ParsedEvent } from '@/lib/ics-import';
 import type { Category, PlanEvent, Schoolyear } from '@/types';
 
 interface Props {
   open: boolean;
   parsed: ParsedEvent[];
+  /** Notes from `parseIcsWithReport` on skipped or changed entries. */
+  notices?: string[];
   categories: Category[];
   /** Present when appending into an existing plan; enables the shift option. */
   targetSchoolyear: Schoolyear | null;
@@ -15,7 +19,7 @@ interface Props {
   onConfirm(events: PlanEvent[]): void;
 }
 
-export function IcsImportDialog({ open, parsed, categories, targetSchoolyear, onCancel, onConfirm }: Props) {
+export function IcsImportDialog({ open, parsed, notices = [], categories, targetSchoolyear, onCancel, onConfirm }: Props) {
   const [shift, setShift] = useState(false);
 
   const fallbackId = useMemo(
@@ -28,6 +32,7 @@ export function IcsImportDialog({ open, parsed, categories, targetSchoolyear, on
     [parsed, categories, fallbackId]
   );
   const fallbackCount = mapped.filter((e) => e.categoryId === fallbackId).length;
+  const fallbackLabel = categories.find((c) => c.id === fallbackId)?.label ?? '';
 
   const confirm = () => {
     const out = shift && targetSchoolyear ? shiftToSchoolyear(mapped, targetSchoolyear) : mapped;
@@ -38,13 +43,29 @@ export function IcsImportDialog({ open, parsed, categories, targetSchoolyear, on
     <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>ICS importieren</DialogTitle>
+          <DialogTitle>Kalenderdatei (ICS) importieren</DialogTitle>
+          <DialogDescription className="text-[13px]">{countEvents(parsed.length)} gefunden</DialogDescription>
         </DialogHeader>
         <div className="space-y-3 text-[13px] text-[var(--color-ink-900)]">
-          <p>
-            {parsed.length} Termine gefunden · {mapped.length - fallbackCount} zugeordnet ·{' '}
-            {fallbackCount} Fallback (Sondertag).
-          </p>
+          {fallbackCount > 0 && (
+            <p>
+              {countEvents(fallbackCount)} ohne erkannte Kategorie {fallbackCount === 1 ? 'wird' : 'werden'} der Kategorie „{fallbackLabel}“ zugeordnet.
+            </p>
+          )}
+          {notices.length > 0 && (
+            <section
+              aria-labelledby="ics-notices-title"
+              className="rounded-[var(--radius-default)] border border-[var(--cl-warning)] bg-[var(--cl-warning-bg)] p-3"
+            >
+              <h3 id="ics-notices-title" className="flex items-center gap-2 font-semibold">
+                <TriangleAlert size={16} strokeWidth={1.75} aria-hidden className="shrink-0 text-[var(--cl-warning)]" />
+                {notices.length === 1 ? '1 Hinweis zur Datei' : `${notices.length} Hinweise zur Datei`}
+              </h3>
+              <ul tabIndex={0} aria-labelledby="ics-notices-title" className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5 [overflow-wrap:anywhere]">
+                {notices.map((notice) => <li key={notice}>{notice}</li>)}
+              </ul>
+            </section>
+          )}
           {targetSchoolyear && (
             <label className="flex cursor-pointer items-center gap-2">
               <Checkbox checked={shift} onCheckedChange={(v) => setShift(v === true)} />
@@ -56,7 +77,7 @@ export function IcsImportDialog({ open, parsed, categories, targetSchoolyear, on
           <Button variant="outline" onClick={onCancel}>
             Abbrechen
           </Button>
-          <Button onClick={confirm}>{parsed.length} Termine übernehmen</Button>
+          <Button onClick={confirm} disabled={parsed.length === 0}>{countEvents(parsed.length)} übernehmen</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

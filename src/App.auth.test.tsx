@@ -77,7 +77,7 @@ describe('return from IServ login', () => {
   });
 
   it('requires a login started in this tab and keeps the current session otherwise', async () => {
-    useAuthStore.getState().setToken(makeJwt('old'), claims('old'));
+    useAuthStore.getState().setToken(makeJwt('old'), claims('old'), BASE);
     renderReturn('#auth=CODE');
     expect(await screen.findAllByText(NOT_THIS_TAB)).toHaveLength(1);
     expect(await screen.findByText('Startseite')).toBeInTheDocument();
@@ -87,12 +87,76 @@ describe('return from IServ login', () => {
     expect(window.location.hash).toBe('');
   });
 
-  it('deletes the verifier on #auth_error and shows the reason', async () => {
+  it('deletes the verifier on #auth_error and shows the reason in German', async () => {
     await startLogin();
     renderReturn('#auth_error=forbidden');
-    expect(await screen.findByText('Anmeldung abgelehnt — forbidden')).toBeInTheDocument();
+    expect(await screen.findByText(/^Anmeldung abgelehnt\..*Berechtigung/)).toBeInTheDocument();
     expect(sessionStorage.getItem(VERIFIER_KEY)).toBeNull();
     expect(tokenCalls()).toHaveLength(0);
+  });
+
+  it.each(['Bitte rufen Sie 0800 an', 'constructor', '%'])('never shows unknown text from the address: %s', async (text) => {
+    await startLogin();
+    renderReturn('#auth_error=' + encodeURIComponent(text));
+    expect(await screen.findByText(/^Anmeldung fehlgeschlagen\. .*genau.*mit oder ohne „www\.“/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(text);
+  });
+
+  it('ignores #auth_error if this tab did not start a login', async () => {
+    renderReturn('#auth_error=forbidden');
+    expect(await screen.findByText('Startseite')).toBeInTheDocument();
+    expect(window.location.hash).toBe('');
+    expect(screen.queryByText(/Anmeldung/)).toBeNull();
+  });
+
+  it('shows the local plan while WordPress has not answered yet', async () => {
+    const doc = createDemoDoc();
+    await storage.saveDoc(doc);
+    await storage.setActiveDoc(doc.schoolyear.id);
+    await startLogin();
+    fetchMock.mockImplementation(() => new Promise(() => {}));
+    // Without StrictMode: its second start would show the plan in any case.
+    history.replaceState({}, '', '/#auth=CODE');
+    render(<App />);
+    expect(await screen.findByText('Editor')).toBeInTheDocument();
+    expect(tokenCalls()).toHaveLength(1);
+  });
+
+  it('redeems the code only at the address where the login started', async () => {
+    await startLogin();
+    saveWpConfig({ enabled: true, baseUrl: 'https://andere.test', links: {} });
+    renderReturn('#auth=CODE');
+    expect(await screen.findByText(/Adresse hat sich geändert/)).toBeInTheDocument();
+    expect(tokenCalls()).toHaveLength(0);
+    expect(useAuthStore.getState().token).toBeNull();
+  });
+
+  it('drops the login if the address changes while WordPress answers', async () => {
+    await startLogin();
+    fetchMock.mockImplementation(async () => {
+      saveWpConfig({ enabled: true, baseUrl: 'https://andere.test', links: {} });
+      return { ok: true, status: 200, json: async () => ({ token: makeJwt('new') }) };
+    });
+    renderReturn('#auth=CODE');
+    expect(await screen.findByText(/Adresse hat sich geändert/)).toBeInTheDocument();
+    expect(useAuthStore.getState().token).toBeNull();
+  });
+
+  it('after a reload, a session of another address is ended there and not used here', async () => {
+    sessionStorage.setItem('curriculr-auth-session', JSON.stringify({ token: makeJwt('old'), claims: claims('old'), baseUrl: 'https://alt.test', expiresAt: Date.now() / 1000 + 600 }));
+    renderReturn('');
+    expect(await screen.findByText('Startseite')).toBeInTheDocument();
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual(['https://alt.test/wp-json/curriculr/v1/auth/logout']);
+  });
+
+  it('a stored session without an address is dropped', async () => {
+    sessionStorage.setItem('curriculr-auth-session', JSON.stringify({ token: makeJwt('old'), claims: claims('old') }));
+    renderReturn('');
+    expect(await screen.findByText('Startseite')).toBeInTheDocument();
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(sessionStorage.getItem('curriculr-auth-session')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('deletes the verifier when the server rejects the code; a second attempt works', async () => {
@@ -114,6 +178,20 @@ describe('return from IServ login', () => {
     expect(await screen.findByText('Startseite')).toBeInTheDocument();
     expect(window.location.hash).toBe('');
     expect(sessionStorage.getItem(VERIFIER_KEY)).toBeNull();
+  });
+
+  it('says once why the plan could not be refreshed on start', async () => {
+    const doc = createDemoDoc();
+    const id = doc.schoolyear.id;
+    await storage.saveDoc(doc);
+    await storage.setActiveDoc(id);
+    useWpSyncStore.getState().setConfig({
+      enabled: true, baseUrl: BASE, links: { [id]: { schoolyearKey: 'sj', schoolyearLabel: 'x', stage: 'entwurf', knownVersion: 3 } },
+    });
+    useAuthStore.getState().setToken(makeJwt('old'), claims('old'), BASE);
+    fetchMock.mockImplementation(async () => ({ ok: false, status: 403, json: async () => ({}) }));
+    renderReturn('');
+    expect(await screen.findAllByText(/keine Berechtigung/)).toHaveLength(1);
   });
 
   it('keeps the open plan and its WordPress link after the return', async () => {

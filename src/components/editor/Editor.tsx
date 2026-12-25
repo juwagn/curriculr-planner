@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
-import type { Announcements, DragStartEvent, ScreenReaderInstructions } from '@dnd-kit/core';
+import type { Active, Announcements, DragStartEvent, Over, ScreenReaderInstructions } from '@dnd-kit/core';
 import { usePlannerStore } from '@/stores/planner';
 import { EditorHeader } from './EditorHeader';
+import { SaveErrorBanner } from './SaveErrorBanner';
 import { EditorToolbar } from './EditorToolbar';
 import { WeekTable } from './WeekTable';
 import { YearGrid } from './YearGrid';
@@ -11,7 +12,14 @@ import { EventModal } from '@/components/event-modal/EventModal';
 import { SettingsModal } from '@/components/settings/SettingsModal';
 import { NotesSidebar } from './NotesSidebar';
 import { useUiStore } from '@/stores/ui';
+import { focusEventIfLost } from './plan-toasts';
 import { handleEditorDragEnd } from './useEditorDragEnd';
+import { cellCoordinateGetter, editorCollisionDetection, KEYBOARD_DRAG_CODES } from './keyboard-drag';
+import { getQuarterForDate, isWithinSchoolyear } from '@/lib/schoolweeks';
+import { todayIso } from '@/lib/plan-validation';
+import { useDisarmOnEscape } from './useDisarmOnEscape';
+import { format, parseISO } from 'date-fns';
+import { de } from 'date-fns/locale';
 import { TourManager } from '@/components/tour/TourManager';
 import { HelpModal } from '@/components/help/HelpModal';
 import { PrintDialog } from '@/components/print/PrintDialog';
@@ -26,29 +34,45 @@ interface Props {
 // `attributes` spread on each draggable node).
 const screenReaderInstructions: ScreenReaderInstructions = {
   draggable:
-    'Leertaste hebt den Termin auf. Pfeiltasten verschieben ihn während des Ziehens. ' +
-    'Leertaste legt ihn an der neuen Position ab, Escape bricht den Vorgang ab.',
+    'Eingabetaste öffnet oder wählt aus. Leertaste startet das Verschieben, ' +
+    'Pfeiltasten springen von Feld zu Feld, Leertaste legt ab, Escape bricht ab.',
 };
 
+function dragLabel(active: Active): string {
+  const type: unknown = active.data.current?.type;
+  return type === 'annotation' ? 'Notiz' : type === 'template' ? 'Vorlage' : 'Termin';
+}
+
+const fmtDay = (iso: string) => format(parseISO(iso), 'EEEE, d. MMMM', { locale: de });
+
+function dropLabel(over: Over): string {
+  const data = over.data.current as { iso?: string; weekStart?: string } | undefined;
+  if (data?.iso) return `am ${fmtDay(data.iso)}`;
+  return data?.weekStart ? `in der Woche ab ${fmtDay(data.weekStart)}` : 'über einem Ablagebereich';
+}
+
 const announcements: Announcements = {
-  onDragStart() {
-    return 'Termin aufgenommen.';
-  },
-  onDragOver({ over }) {
-    return over ? 'Termin befindet sich über einem Ablagebereich.' : 'Termin befindet sich über keinem Ablagebereich.';
-  },
-  onDragEnd({ over }) {
-    return over ? 'Termin wurde abgelegt.' : 'Termin wurde nicht abgelegt.';
-  },
-  onDragCancel() {
-    return 'Verschieben abgebrochen.';
-  },
+  onDragStart: ({ active }) => `${dragLabel(active)} aufgenommen.`,
+  onDragOver: ({ active, over }) =>
+    over ? `${dragLabel(active)} ${dropLabel(over)}.` : `${dragLabel(active)} über keinem Ablagebereich.`,
+  onDragEnd: ({ active, over }) =>
+    over ? `${dragLabel(active)} ${dropLabel(over)} abgelegt.` : `${dragLabel(active)} nicht abgelegt.`,
+  onDragCancel: () => 'Verschieben abgebrochen.',
 };
 
 export function Editor({ onSwitchPlan }: Props) {
+  useDisarmOnEscape();
   const viewMode = useUiStore((s) => s.viewMode);
   const templatesSidebarOpen = useUiStore((s) => s.templatesSidebarOpen);
   const doc = usePlannerStore((s) => s.doc);
+  const docId = doc?.schoolyear.id;
+  // Opening a plan shows today's quarter. Keyed by the plan, so later edits and pulls keep the chosen one.
+  useEffect(() => {
+    const sy = usePlannerStore.getState().doc?.schoolyear;
+    if (!sy) return;
+    const today = todayIso();
+    useUiStore.getState().setQuarter(isWithinSchoolyear(today, sy) ? getQuarterForDate(today, sy) : 1);
+  }, [docId]);
   const [draggedTemplateId, setDraggedTemplateId] = useState<string | null>(null);
   const [draggedEventId, setDraggedEventId] = useState<string | null>(null);
   // Require a small drag distance so plain clicks (open/edit, arm template)
@@ -56,7 +80,11 @@ export function Editor({ onSwitchPlan }: Props) {
   // arrow-key/Escape drag-and-drop for keyboard-only users (WCAG 2.1.1).
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-    useSensor(KeyboardSensor),
+    useSensor(KeyboardSensor, {
+      keyboardCodes: KEYBOARD_DRAG_CODES,
+      coordinateGetter: cellCoordinateGetter,
+      scrollBehavior: 'auto',
+    }),
   );
 
   const draggedTemplate = draggedTemplateId
@@ -82,26 +110,34 @@ export function Editor({ onSwitchPlan }: Props) {
     const id = String(e.active.id);
     setDraggedTemplateId(id.startsWith('template:') ? id.slice('template:'.length) : null);
     // Only event-move drags get a follow-cursor preview; resize handles do not.
-    setDraggedEventId(id.startsWith('event:') ? id.slice('event:'.length) : null);
+    const data = e.active.data.current as { type?: string; eventId?: string } | undefined;
+    setDraggedEventId(data?.type === 'event' ? data.eventId ?? null : null);
   };
 
   return (
-    <div className="h-[100dvh] flex flex-col bg-[var(--color-paper-bg)] overflow-hidden">
+    // Low, narrow windows (phone landscape, 400 % zoom): the page scrolls as a
+    // whole, otherwise header and toolbar would leave no room for the plan.
+    <div className="flex h-[100dvh] flex-col overflow-hidden bg-[var(--color-paper-bg)] max-lg:[@media(max-height:480px)]:h-auto max-lg:[@media(max-height:480px)]:min-h-[100dvh] max-lg:[@media(max-height:480px)]:overflow-visible">
       <EditorHeader onSwitchPlan={onSwitchPlan} />
+      <SaveErrorBanner />
       <EditorToolbar />
       <DndContext
         sensors={sensors}
+        collisionDetection={editorCollisionDetection}
         accessibility={{ announcements, screenReaderInstructions }}
         onDragStart={onDragStart}
         onDragEnd={(e) => {
           handleEditorDragEnd(e);
+          // The moved block is a new element; keyboard users continue on it.
+          if (e.activatorEvent instanceof KeyboardEvent && draggedEventId) focusEventIfLost(draggedEventId);
           resetDrag();
         }}
         onDragCancel={resetDrag}
       >
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden lg:flex-row">
           {templatesSidebarOpen && <TemplatesSidebar />}
-          <div className="flex-1 min-h-0 overflow-auto p-3 md:p-6">
+          {/* relative: contains absolutely positioned sr-only text, which would otherwise lengthen the page */}
+          <div className="relative flex-1 min-h-0 min-w-0 overflow-auto p-3 md:p-6">
             {viewMode === 'year' ? <YearGrid /> : <WeekTable />}
           </div>
         </div>

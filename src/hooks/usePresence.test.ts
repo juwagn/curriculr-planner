@@ -25,7 +25,7 @@ const baseConfig = {
 };
 
 beforeEach(() => {
-  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'me', name: 'Ich', groups: [], exp: 9999999999 } });
+  useAuthStore.setState({ status: 'authenticated', token: 'tok', claims: { sub: 'me', name: 'Ich', groups: [], exp: 9999999999 }, expiresAt: 9999999999, baseUrl: 'https://example.com' });
   useWpSyncStore.setState({ config: baseConfig, syncState: 'idle', message: '', conflict: null });
   vi.useFakeTimers();
 });
@@ -106,6 +106,32 @@ describe('usePresence', () => {
   it('returns null when docId is undefined', async () => {
     const { result } = renderHook(() => usePresence(undefined));
     await act(async () => { await Promise.resolve(); });
+    expect(result.current).toBeNull();
+  });
+
+  it('logs out on an expired session', async () => {
+    mockFetch.mockResolvedValueOnce('unauthorized');
+    renderHook(() => usePresence('sy1'));
+    await act(async () => { await Promise.resolve(); });
+    expect(useAuthStore.getState().status).toBe('unauthenticated');
+  });
+
+  it('without permission: stays logged in and stops asking', async () => {
+    mockFetch.mockResolvedValue('forbidden');
+    renderHook(() => usePresence('sy1'));
+    await act(async () => { await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(180_000); });
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    mockFetch.mockReset();
+  });
+
+  it('never reports the revision of the plan that was open before', async () => {
+    mockFetch.mockResolvedValueOnce({ version: 5, authorName: 'Max', authorSub: 'other', savedAt: '2026-06-01 10:00:00' });
+    const { result, rerender } = renderHook(({ id }) => usePresence(id), { initialProps: { id: 'sy1' } });
+    await act(async () => { await Promise.resolve(); });
+    expect(result.current?.version).toBe(5);
+    rerender({ id: 'sy2' });
     expect(result.current).toBeNull();
   });
 });

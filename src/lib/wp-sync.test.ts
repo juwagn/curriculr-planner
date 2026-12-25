@@ -165,9 +165,9 @@ describe('wp-sync client', () => {
       expect(await fetchLatestRevision(cfg, 'sj_2026_27', token, f)).toBe('unauthorized');
     });
 
-    it("returns 'unauthorized' on 403", async () => {
+    it("returns 'forbidden' on 403: the session is fine, the permission is missing", async () => {
       const f = (async () => fakeRes(403, {})) as unknown as typeof fetch;
-      expect(await fetchLatestRevision(cfg, 'sj_2026_27', token, f)).toBe('unauthorized');
+      expect(await fetchLatestRevision(cfg, 'sj_2026_27', token, f)).toBe('forbidden');
     });
 
     it('returns null on network error', async () => {

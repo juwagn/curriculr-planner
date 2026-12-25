@@ -31,11 +31,9 @@ Zum Planen ist keine Installation nötig. Öffnen Sie die Adresse oben in einem 
 
 Zum Teilen über WordPress braucht die Schule das Plugin [Curricu:lr Terminplan](https://github.com/juwagn/curriculr-terminplan) und eine Anmeldung über IServ.
 
-Schulen können den Planer auch selbst bereitstellen:
-
-1. Laden Sie den Quellcode herunter und installieren Sie Node.js in der Version aus `.nvmrc`.
-2. Führen Sie `npm ci` und `npm run build` aus.
-3. Legen Sie den Inhalt von `dist/` auf Ihrem Webserver im Verzeichnis `/curriculr-planner/` ab. Den Pfad legt `vite.config.ts` fest.
+Schulen können den Planer auch selbst bereitstellen. Das fertige Paket liegt im [aktuellen Release](https://github.com/juwagn/curriculr-planner/releases/latest).
+Der Ordner muss `curriculr-planner` heißen und direkt auf der obersten Ebene der Domain liegen, sonst bleibt die Seite leer.
+Die Schritte beschreibt [Planer selbst bereitstellen](docs/anleitung/selbst-bereitstellen.md).
 
 ## Datenschutz
 
@@ -53,6 +51,7 @@ Verantwortlich ist die jeweilige Schule. Einzelheiten stehen in [DATENSCHUTZ.md]
 - [Plan mit WordPress teilen und veröffentlichen](docs/anleitung/veroeffentlichen-wordpress.md)
 - [Termine für Eltern markieren](docs/anleitung/termine-fuer-eltern.md)
 - [Terminplan als Kalender abonnieren](docs/kalender-abo-anleitung.md)
+- [Planer selbst bereitstellen](docs/anleitung/selbst-bereitstellen.md)
 
 Fehler und Wünsche nehmen die [GitHub-Issues](https://github.com/juwagn/curriculr-planner/issues) auf, bitte ohne Schul- oder Personendaten.
 Für Sicherheitsfragen gilt [SECURITY.md](SECURITY.md). Curricu:lr ist ein ehrenamtliches Open-Source-Projekt ohne Supportvertrag.

@@ -7,6 +7,9 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+### Neu
+- **Anleitung zum Selbst-Bereitstellen:** Sie beschreibt das fertige Paket, den festen Ordnernamen und den Umzug vorhandener Pläne.
+
 ---
 
 ## [1.19.0] – 2026-12-25

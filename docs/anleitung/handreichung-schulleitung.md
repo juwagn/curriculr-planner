@@ -32,6 +32,7 @@ Einzelheiten nennt die [Beschreibung der Datenverarbeitung](../../DATENSCHUTZ.md
 
 - **Zum Planen:** einen Computer mit aktuellem Browser und einen Ablageort für Backups
 - **Zum gemeinsamen Arbeiten und Veröffentlichen:** WordPress, das Plugin Curricu:lr Terminplan und eine Anmeldung über IServ
+- **Auf Wunsch:** einen eigenen Webserver, um den Planer [selbst bereitzustellen](selbst-bereitstellen.md)
 - **Eine zuständige Person**, die den Plan pflegt und regelmäßig sichert
 
 ## Wer hilft?

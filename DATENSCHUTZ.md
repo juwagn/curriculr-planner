@@ -49,7 +49,7 @@ Die Verarbeitung dort beschreibt die [Datenschutzbeschreibung des Plugins](https
 | OpenHolidays (`openholidaysapi.org`) | Nur beim Klick auf **Ferien & Feiertage abrufen** | IP-Adresse, übliche Verbindungsdaten, Bundesland und Zeitraum |
 | WordPress und IServ der Schule | Nur nach dem Einrichten der Verbindung | Anmeldung und Plandaten wie oben beschrieben |
 
-Beim Laden der Oberfläche gelangt die IP-Adresse in ein Drittland. Schulen können den Planer stattdessen auf eigener Infrastruktur bereitstellen.
+Beim Laden der Oberfläche gelangt die IP-Adresse in ein Drittland. Schulen können den Planer stattdessen auf eigener Infrastruktur [selbst bereitstellen](docs/anleitung/selbst-bereitstellen.md).
 Links zu GitHub, etwa zu Anleitungen, öffnen sich nur auf Klick.
 
 ## Daten löschen

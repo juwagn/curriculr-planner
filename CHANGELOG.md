@@ -37,6 +37,7 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 - **Anleitungen:** Neu sind eine Kurzanleitung, ausführliche Anleitungen und eine Handreichung für Schulleitungen. Eine Datenschutzbeschreibung und eine Liste fremder Bestandteile liegen bei.
 
 ### Geändert
+- **Bibliotheken:** Die verwendeten Pakete sind auf dem aktuellen Stand. Am Verhalten ändert sich nichts.
 - **Lizenz:** Der Planer steht jetzt unter der MPL-2.0. Die Wortmarke Curricu:lr und das Logo sind ausgenommen.
 - **Excel-Export:** Die Datei folgt dem Format des Terminplan-Konverters und enthält zusätzliche Spalten.
 - **Rückgängig** betrifft nur Termine und Notizen, nicht die Einstellungen.

@@ -7,6 +7,17 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+---
+
+## [1.19.0] – 2026-12-25
+
+Enthält auch alle Änderungen der Zwischenversion 1.18.0, für die es kein eigenes Release gab.
+
+**Beim Update beachten**
+- Melden Sie sich einmal neu an und laden Sie offene Tabs neu.
+- Ihre Pläne bleiben unverändert. Backups früherer Versionen lassen sich weiter laden.
+- Die Excel-Datei hat neue Spalten. Prüfen Sie eigene Vorlagen, die darauf aufbauen.
+
 ### Neu
 
 **Pläne sicher speichern**
@@ -37,7 +48,6 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 - **Anleitungen:** Neu sind eine Kurzanleitung, ausführliche Anleitungen und eine Handreichung für Schulleitungen. Eine Datenschutzbeschreibung und eine Liste fremder Bestandteile liegen bei.
 
 ### Geändert
-- **Bibliotheken:** Die verwendeten Pakete sind auf dem aktuellen Stand. Am Verhalten ändert sich nichts.
 - **Lizenz:** Der Planer steht jetzt unter der MPL-2.0. Die Wortmarke Curricu:lr und das Logo sind ausgenommen.
 - **Excel-Export:** Die Datei folgt dem Format des Terminplan-Konverters und enthält zusätzliche Spalten.
 - **Rückgängig** betrifft nur Termine und Notizen, nicht die Einstellungen.

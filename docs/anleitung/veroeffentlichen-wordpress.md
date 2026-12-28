@@ -49,7 +49,14 @@ Der Planer sendet nichts von selbst. Veröffentlichen Sie nach Änderungen erneu
 2. Setzen Sie Haken bei Gruppen, die einen eigenen Kalender erhalten. Möglich sind höchstens sieben.
 3. Klicken Sie auf **Kalender einrichten →**.
 4. Kopieren Sie den gewünschten Link mit **Kopieren**. Fehlt der Link noch, veröffentlichen Sie den Plan zuerst.
-5. Geben Sie den Link nur an Personen weiter, die alle Termine sehen dürfen.
+5. Geben Sie den Link „Alle Termine“ nur an Personen weiter, die alle Termine sehen dürfen. Gruppen erhalten nur den Link ihrer Gruppe.
+
+Nutzen Sie Links für Gruppen erst ab Version 5.0.0 des Plugins.
+
+**Links erneuern**
+
+Ist ein Link in falsche Hände geraten, erneuert die WordPress-Administration alle Links des Schuljahres. Die Schritte beschreibt [Kalender-Links erneuern](https://github.com/juwagn/curriculr-terminplan/blob/main/docs/anleitung/kalender-links-erneuern.md).
+Senden Sie danach den Plan erneut und klicken Sie auf **Kalender einrichten →**. Erst dann zeigt der Planer die neuen Links.
 
 Die Einrichtung in IServ und auf dem Smartphone beschreibt die [Anleitung zum Kalender-Abo](../kalender-abo-anleitung.md).
 
@@ -111,6 +118,7 @@ Dafür brauchen Sie Zugang zur WordPress-Administration.
 - **„Ihre Sitzung ist abgelaufen oder ungültig.“** Melden Sie sich erneut an. Ihr Plan auf dem Gerät bleibt erhalten.
 - **„Sie haben keine Berechtigung für die Pläne auf WordPress.“** Ihr Konto braucht eine freigegebene Gruppe. Fragen Sie die Schulleitung.
 - **„Unter dieser Adresse antwortet das Terminplan-Plugin nicht.“** Prüfen Sie die Adresse. Fragen Sie, ob das Plugin aktiv ist.
-- **„WordPress hat den Plan nicht angenommen.“** Prüfen Sie Datum und Uhrzeit der genannten Termine.
+- **„WordPress hat den Plan nicht angenommen.“** Die Meldung nennt die betroffenen Termine oder Schuljahresdaten. Berichtigen Sie diese und veröffentlichen Sie erneut.
+- **„Die Kalender-Links haben sich geändert.“** Klicken Sie erneut auf **Kalender einrichten →** und geben Sie die neuen Links weiter.
 - **Die Website zeigt den alten Stand.** Haben Sie erneut veröffentlicht? Lassen Sie sonst den Seiten-Cache leeren.
 - **Der abonnierte Kalender ist noch alt.** Kalender-Programme holen neue Termine nur in Abständen. Warten Sie mindestens eine Stunde.

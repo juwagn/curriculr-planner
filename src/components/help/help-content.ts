@@ -279,7 +279,7 @@ export const HELP_SECTIONS: HelpSectionContent[] = [
           'Die Stufe **Entwurf**, **Intern** oder **Öffentlich** ist eine Kennzeichnung. Alle Berechtigten sehen jeden gesendeten Stand. Der Plan kann auf der Schulwebsite erscheinen.',
           'Spätere Änderungen erreichen WordPress erst, wenn Sie erneut veröffentlichen.',
           'Senden Sie nur Inhalte, die alle Berechtigten sehen dürfen. Schreiben Sie nichts Vertrauliches in Titel, Ort oder Notizen.',
-          'Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen.'
+          'Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen. Gruppen erhalten nur den Link ihrer Gruppe.'
         ]
       },
       {

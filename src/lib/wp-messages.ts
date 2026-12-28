@@ -1,4 +1,5 @@
 import type { PlannerDocument } from '@/types';
+import { MAX_SCHOOLYEAR_DAYS } from './plan-validation';
 
 /** Why WordPress refused a request, as far as the app reacts to it. */
 export type RefusalReason = 'expired' | 'forbidden';
@@ -28,6 +29,29 @@ export const UNREADABLE_PLAN =
 
 const MAX_NAMED = 3;
 
+const SCHOOLYEAR_FIELDS: Record<string, string> = {
+  firstSchoolDay: 'Erster Schultag',
+  firstTeachingDay: 'Erster Unterrichtstag',
+  lastSchoolDay: 'Letzter Schultag',
+  range: `Zeitraum des Schuljahres (höchstens ${MAX_SCHOOLYEAR_DAYS} Tage)`,
+  quarterBoundaries: 'Quartalsgrenzen',
+};
+
+/** Names what `schoolyear_…` codes complain about; null if there are none. */
+function describeSchoolyear(codes: string[], doc: PlannerDocument): string | null {
+  const own = codes.filter((code) => code.startsWith('schoolyear_'));
+  if (own.length === 0) return null;
+  const names = own.map((code) => {
+    const [, field = '', index] = /^schoolyear_([A-Za-z]+)_invalid(?:_(\d+))?$/.exec(code) ?? [];
+    if (field !== 'holidays') return SCHOOLYEAR_FIELDS[field] ?? 'Schuljahr';
+    const label = index === undefined ? undefined : doc.schoolyear.holidays[Number(index)]?.label;
+    return label ? `Ferien/Feiertag „${label}“` : 'Ferien/Feiertage';
+  });
+  const unique = [...new Set(names)];
+  const rest = unique.length - MAX_NAMED;
+  return `Bitte prüfen Sie unter Einstellungen → Schuljahr & Quartale: ${unique.slice(0, MAX_NAMED).join(', ')}${rest > 0 ? ` und ${rest} weitere` : ''}.`;
+}
+
 /** German message for the `details` codes of a refused plan (HTTP 400). */
 export function describeRefusedPlan(details: unknown, doc: PlannerDocument): string {
   const codes = Array.isArray(details) ? details.filter((d): d is string => typeof d === 'string') : [];
@@ -42,6 +66,8 @@ export function describeRefusedPlan(details: unknown, doc: PlannerDocument): str
     const rest = badEvents.length - MAX_NAMED;
     parts.push(`Bitte prüfen Sie Datum und Uhrzeit bei: ${named}${rest > 0 ? ` und ${rest} weiteren Terminen` : ''}.`);
   }
+  const schoolyear = describeSchoolyear(codes, doc);
+  if (schoolyear) parts.push(schoolyear);
   if (codes.some((code) => code.includes('annotation'))) parts.push('Mindestens eine Notiz ist ungültig.');
   if (parts.length === 0) parts.push('Bitte wenden Sie sich an die Digitalisierungsbeauftragte bzw. den Digitalisierungsbeauftragten.');
   return [intro, ...parts].join(' ');

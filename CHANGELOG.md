@@ -7,8 +7,24 @@ die Versionierung folgt [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
-### Neu
+---
+
+## [1.19.1] – 2026-12-28
+
+Passt den Planer an das WordPress-Plugin 5.0.0 an.
+
+**Beim Update beachten**
+- Nutzen Sie Links für einzelne Gruppen erst ab Version 5.0.0 des WordPress-Plugins.
+- Senden Sie Ihren Plan nach dem Plugin-Update erneut und wählen Sie **Kalender einrichten**. Danach zeigt der Planer die neuen Links.
+
+### Geändert
+- **Erneuerte Kalender-Links:** Der Planer erkennt beim Senden, dass sich die Links auf WordPress geändert haben. Er blendet die alten aus und nennt den nächsten Schritt.
 - **Anleitung zum Selbst-Bereitstellen:** Sie beschreibt das fertige Paket, den festen Ordnernamen und den Umzug vorhandener Pläne.
+- Ein Schuljahr kann in den Eingabemasken höchstens 550 Tage dauern, wie auf WordPress. Vorhandene Pläne und Backups öffnen weiterhin.
+- Die Hinweise zu Kalender-Links unterscheiden zwischen „Alle Termine“ und Links für Gruppen. Die Abo-Anleitung beschreibt, was nach dem Erneuern der Links zu tun ist.
+
+### Behoben
+- Lehnt WordPress einen Plan wegen der Schuljahresdaten ab, nennt der Planer jetzt die betroffene Angabe.
 
 ---
 

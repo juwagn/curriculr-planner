@@ -123,7 +123,7 @@ describe('LocalStorageAdapter', () => {
   it.each([
     ['firstSchoolDay', '0026-08-24', /Erster Schultag.*2000 und 2100/],
     ['lastSchoolDay', '2026-02-30', /Letzter Schultag/],
-    ['lastSchoolDay', '2090-07-16', /zwei Jahre/]
+    ['lastSchoolDay', '2090-07-16', /Zeitraum des Schuljahres ist zu lang/]
   ])('rejects a backup with an impossible schoolyear (%s = %s)', async (field, value, message) => {
     const doc = { ...sampleDoc, schoolyear: { ...sampleDoc.schoolyear, [field]: value } };
     await expect(adapter.importJson(JSON.stringify(doc))).rejects.toThrow(message);

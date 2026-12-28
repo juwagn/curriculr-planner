@@ -7,6 +7,7 @@ import {
 } from '@/lib/wp-sync-config';
 import { pushDoc, fetchDoc } from '@/lib/wp-sync';
 import { NOT_LINKED, PLAN_MISSING, REQUEST_DROPPED, type RefusalReason } from '@/lib/wp-messages';
+import { calendarLinksRenewed } from '@/lib/publish-helpers';
 import { useAuthStore } from '@/stores/auth';
 import { storage } from '@/lib/storage';
 import { flushPendingSave, hasUnsafeLocalState, usePlannerStore } from '@/stores/planner';
@@ -74,6 +75,9 @@ const LOCAL_CHANGED = 'Der Plan auf diesem Gerät hat sich inzwischen geändert.
 const OTHER_TAB =
   'Dieser Plan wurde in einem anderen Tab geändert oder gelöscht. Bitte entscheiden Sie zuerst über dem Plan, welcher Stand gilt.';
 const NOT_STORED = 'Ihre Änderungen sind in diesem Browser nicht gespeichert. Bitte klären Sie das zuerst über dem Plan.';
+
+const LINKS_RENEWED =
+  'Die Kalender-Links haben sich geändert. Bitte wählen Sie unter Einstellungen → Veröffentlichung & Export erneut „Kalender einrichten“.';
 
 interface Request { token: string; config: WpSyncConfig; link: WpPlanLink }
 
@@ -179,13 +183,16 @@ export const useWpSyncStore = create<WpSyncStore>((set, get) => {
     }
     const current = linkNow(docId, req);
     if (current) {
-      // A plan created anew has a new feed address, so the old calendar links no longer work.
+      // A plan created anew has a new feed address, so the old calendar links no longer work. The
+      // same goes for links renewed on WordPress: the link to all events then differs from ours.
       const isNew = base.version === 0;
+      const renewed = calendarLinksRenewed(current, res.feedUrl);
+      if (renewed) toast.info(LINKS_RENEWED, { id: 'wp-links-renewed', duration: 15_000 });
       get().patchLink(docId, {
         stage: res.stage ?? stage,
         knownVersion: res.version ?? base.version + 1,
         feedUrl: res.feedUrl ?? (isNew ? undefined : current.feedUrl),
-        ...(isNew && link.knownVersion > 0 ? { provisionedCalendars: undefined } : {}),
+        ...(renewed || (isNew && link.knownVersion > 0) ? { provisionedCalendars: undefined } : {}),
         lastPushedAt: new Date().toISOString(),
         syncedLastSaved: doc.meta.lastSaved,
       });

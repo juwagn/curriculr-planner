@@ -276,8 +276,9 @@ export function PublishTab() {
                 Kalender-Links (für IServ-Abo):
               </p>
               <p className="rounded-md border border-[var(--cl-gold-500)] bg-[var(--cl-gold-100)] p-2 text-[12px] text-[var(--cl-on-gold)]">
-                Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen. Geben Sie Links nur an Personen weiter,
-                die alle Termine sehen dürfen.
+                Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen. Geben Sie den Link
+                „Alle Termine“ nur an Personen weiter, die alle Termine sehen dürfen. Gruppen erhalten nur den Link
+                ihrer Gruppe. Nutzen Sie Links für Gruppen erst ab Version 5.0.0 des WordPress-Plugins.
               </p>
               {provisionedCalendars.map((cal) => {
                 const feedUrl = cal.feedUrl;

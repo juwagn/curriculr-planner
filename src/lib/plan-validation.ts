@@ -9,7 +9,10 @@ import type { Holiday, ISODate, PlanEvent, Schoolyear } from '@/types';
 export const MIN_YEAR = 2000;
 export const MAX_YEAR = 2100;
 export const MAX_EVENT_DAYS = 400;
-export const MAX_SCHOOLYEAR_DAYS = 731;
+/** The WordPress plugin refuses longer schoolyears. */
+export const MAX_SCHOOLYEAR_DAYS = 550;
+/** Backups made before that limit was known must keep loading. */
+const MAX_IMPORTED_SCHOOLYEAR_DAYS = 731;
 
 /** Hard stop for loops over the weeks of a stored schoolyear, whatever its dates are. */
 export const MAX_SCHOOLYEAR_WEEKS = 200;
@@ -83,8 +86,8 @@ export interface FieldProblem {
 
 type SchoolyearDates = Pick<Schoolyear, 'firstSchoolDay' | 'firstTeachingDay' | 'lastSchoolDay'>;
 
-/** Dates no plan can work with. Also applied to imported backups. */
-export function schoolyearDatesProblem(sy: SchoolyearDates): FieldProblem | null {
+/** Dates no plan can work with. Without `maxDays` as mild as imported backups need it. */
+export function schoolyearDatesProblem(sy: SchoolyearDates, maxDays = MAX_IMPORTED_SCHOOLYEAR_DAYS): FieldProblem | null {
   const names: [keyof SchoolyearDates, string][] = [
     ['firstSchoolDay', 'Erster Schultag'],
     ['firstTeachingDay', 'Erster Unterrichtstag'],
@@ -97,8 +100,11 @@ export function schoolyearDatesProblem(sy: SchoolyearDates): FieldProblem | null
   if (sy.lastSchoolDay <= sy.firstSchoolDay) {
     return { field: 'lastSchoolDay', message: 'Der letzte Schultag muss nach dem ersten Schultag liegen.' };
   }
-  if (differenceInCalendarDays(parseISO(sy.lastSchoolDay), parseISO(sy.firstSchoolDay)) > MAX_SCHOOLYEAR_DAYS) {
-    return { field: 'lastSchoolDay', message: 'Ein Schuljahr kann höchstens zwei Jahre dauern.' };
+  if (differenceInCalendarDays(parseISO(sy.lastSchoolDay), parseISO(sy.firstSchoolDay)) > maxDays) {
+    return { field: 'lastSchoolDay', message: maxDays === MAX_SCHOOLYEAR_DAYS
+        ? `Ein Schuljahr kann höchstens ${maxDays} Tage dauern.`
+        : 'Der Zeitraum des Schuljahres ist zu lang.'
+    };
   }
   return null;
 }
@@ -108,7 +114,7 @@ export function validateSchoolyear(
   sy: SchoolyearDates & { label: string; holidays: Holiday[] }
 ): FieldProblem | null {
   if (!sy.label.trim()) return { field: 'label', message: 'Bitte eine Bezeichnung für das Schuljahr eingeben.' };
-  const dates = schoolyearDatesProblem(sy);
+  const dates = schoolyearDatesProblem(sy, MAX_SCHOOLYEAR_DAYS);
   if (dates) return dates;
   if (sy.firstTeachingDay < sy.firstSchoolDay) {
     return { field: 'firstTeachingDay', message: 'Erster Unterrichtstag muss ≥ Erster Schultag sein.' };

@@ -68,6 +68,14 @@ describe('schoolyear', () => {
   ])('rejects %o', (patch, field) => {
     expect(validateSchoolyear({ ...sy, ...patch })?.field).toBe(field);
   });
+  it('allows 550 days in the forms, as WordPress does', () => {
+    expect(validateSchoolyear({ ...sy, lastSchoolDay: '2028-02-25' })).toBeNull();
+    expect(validateSchoolyear({ ...sy, lastSchoolDay: '2028-02-26' })?.message).toMatch(/550 Tage/);
+  });
+  it('still accepts backups of up to two years', () => {
+    expect(schoolyearDatesProblem({ ...sy, lastSchoolDay: '2028-08-24' })).toBeNull();
+    expect(schoolyearDatesProblem({ ...sy, lastSchoolDay: '2028-08-25' })?.field).toBe('lastSchoolDay');
+  });
   it('schoolyearDatesProblem ignores the order of the teaching day (old backups)', () => {
     expect(schoolyearDatesProblem({ ...sy, firstTeachingDay: '2026-08-01' })).toBeNull();
   });

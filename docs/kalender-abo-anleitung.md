@@ -34,13 +34,14 @@ Google Kalender kann Kalender-Links nur über den Browser hinzufügen:
 ## Wichtig (Datenschutz)
 
 - Wer einen Kalender-Link kennt, kann ihn ohne Anmeldung nutzen.
-- Geben Sie Links nur an Personen weiter, die alle Termine sehen dürfen.
+- Geben Sie den Link „Alle Termine“ nur an Personen weiter, die alle Termine sehen dürfen.
+- Gruppen erhalten nur den Link ihrer Gruppe.
 - Veröffentlichen Sie Links nicht auf der Schulwebsite oder in sozialen Medien.
 - Der Kalender enthält auch Orte und Notizen der Termine.
 - Tragen Sie im Planer keine Namen von Schülerinnen und Schülern in Titel, Orte
   oder Notizen ein.
-- Ist ein Link in falsche Hände geraten? Informieren Sie die Schulleitung. Der
-  Planer kann einen Link nicht einzeln sperren oder neu erzeugen.
+- Ist ein Link in falsche Hände geraten? Informieren Sie die Schulleitung. Die
+  WordPress-Administration kann alle Links des Schuljahres erneuern.
 
 ## So prüfen Sie, ob es funktioniert
 
@@ -52,3 +53,5 @@ beim nächsten Abgleich. Den Zeitpunkt bestimmt Ihr Kalenderprogramm.
 - **Der Kalender bleibt leer:** Prüfen Sie, ob der Link vollständig eingefügt ist.
 - **Eine Änderung fehlt:** Warten Sie den nächsten Abgleich ab. Er kann mehrere
   Stunden dauern.
+- **Der Kalender aktualisiert sich gar nicht mehr:** Die Links wurden vermutlich
+  erneuert. Löschen Sie das alte Abo. Fragen Sie die Schulleitung nach dem neuen Link.

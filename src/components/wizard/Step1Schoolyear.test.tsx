@@ -68,7 +68,7 @@ describe('Step1Schoolyear', () => {
   it.each([
     [{ label: ' ' }, /Bezeichnung für das Schuljahr/],
     [{ firstSchoolDay: '0026-08-24' }, /Erster Schultag: Bitte ein Jahr zwischen 2000 und 2100/],
-    [{ lastSchoolDay: '2029-07-16' }, /höchstens zwei Jahre/],
+    [{ lastSchoolDay: '2029-07-16' }, /höchstens 550 Tage/],
     [{ holidays: [{ id: 'h', label: '', start: '2026-10-12', end: '2026-10-24', type: 'ferien' as const }] }, /Jede Ferienzeile braucht eine Bezeichnung/]
   ])('rejects %o', async (patch, message) => {
     const onNext = vi.fn();

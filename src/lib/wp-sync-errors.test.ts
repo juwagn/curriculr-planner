@@ -17,6 +17,7 @@ const doc: PlannerDocument = {
     { id: 'e1', title: 'Konferenz', start: '2027-02-30', end: '2027-02-30', allDay: true, categoryId: 'c', groups: [] },
   ],
 };
+doc.schoolyear.holidays = [{ id: 'h', label: 'Herbstferien', start: '2026-10-24', end: '2026-10-12', type: 'ferien' }];
 const push = (f: typeof fetch) => pushDoc(cfg, 'sj_2026_27', doc, 3, 'entwurf', 'tok', f);
 
 describe('revision numbers', () => {
@@ -83,6 +84,19 @@ describe('400 with details', () => {
     const r = await push(answer(400, { error: 'invalid', details: ['invalid_annotation_0', 'invalid_event_99', 7] }));
     expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(/nicht angenommen/) });
     expect(r).toMatchObject({ message: expect.stringMatching(/Notiz/) });
+  });
+
+  it.each([
+    [['schoolyear_lastSchoolDay_invalid'], /Letzter Schultag/],
+    [['schoolyear_range_invalid'], /Zeitraum.*550 Tage/],
+    [['schoolyear_quarterBoundaries_invalid_1'], /Quartalsgrenzen/],
+    [['schoolyear_holidays_invalid_0'], /Ferien\/Feiertag „Herbstferien“/],
+    [['schoolyear_holidays_invalid_7', 'schoolyear_holidays_invalid'], /Ferien\/Feiertage\./],
+    [['schoolyear_invalid'], /Schuljahr/],
+  ])('names faulty schoolyear data: %s', async (details, message) => {
+    const r = await push(answer(400, { error: 'invalid', details }));
+    expect(r).toMatchObject({ status: 'error', message: expect.stringMatching(message) });
+    expect(r).toMatchObject({ message: expect.stringContaining('Einstellungen → Schuljahr & Quartale') });
   });
 
   it('explains the calendar limit', async () => {
